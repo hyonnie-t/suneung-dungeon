@@ -162,10 +162,18 @@ function startApp() {
   const cached = store.get("sd2:house:" + sid);
   if (cached && cached.name === name && houseByName(cached.house)) {
     S.house = cached.house; S.houseSource = cached.source || "server";
-    if (S.houseSource !== "self") { startRun(); return; }
     $("startBtn").disabled = true; $("startBtn").textContent = "기숙사 확인 중…";
-    // 지난번에 직접 골랐으면 명단이 생겼는지 다시 묻는다(명단이 있으면 명단 기숙사로 바꾼다 — 점수가 가는 곳과 맞추려고)
-    fetchHouse().then(h => { if (h) { S.house = h; S.houseSource = "server"; store.set("sd2:house:" + sid, { name, house: h, source: "server" }); } startRun(); });
+    // 들어올 때마다 명단을 다시 묻는다(명단이 있으면 명단 기숙사로 바꾼다 — 점수가 가는 곳과 맞추려고).
+    // 2026-11-30: 전에는 명단에서 받은 기숙사(source "server")는 다시 묻지 않아, 선생님이 houseAssign으로 다시 나눠도 기기에 남은 옛 기숙사로 냈다
+    // (문화사 발굴단에서 같은 틀로 2차시 혼선 — 효니 «다음엔 이런 오류 없도록»). 명단을 못 읽으면(실패·6초) 저장된 기숙사 그대로.
+    fetchHouse().then(h => {
+      if (h) {
+        if (h !== S.house) toast("🏰 선생님 명단이 바뀌어서 기숙사가 " + S.house + " → " + h + "(으)로 바뀌었어");
+        S.house = h; S.houseSource = "server"; store.set("sd2:house:" + sid, { name, house: h, source: "server" });
+      }
+      $("startBtn").disabled = false; renderGate(); // 첫 화면으로 돌아오면 입장 단추가 다시 눌리게
+      startRun();
+    });
     return;
   }
   startHouseTest();
