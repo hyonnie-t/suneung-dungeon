@@ -787,6 +787,7 @@ function renderLive() {
     return;
   }
   const L = T.live, s = sessionById(L.sessionId), steps = stepsOf(s), sIdx = SESSIONS.indexOf(s);
+  migrateLive(L, steps);
   const st = steps[L.k];
   const keyNow = keyFor(sIdx, L.k + 1 > steps.length ? steps.length : Math.max(0, L.k));
   const layer = st ? st.layer : (L.k < 0 ? s.parts[0].layer : s.parts[s.parts.length - 1].layer);
@@ -834,7 +835,15 @@ function renderLive() {
   bind("lPrev", () => liveMove(-1));
   bind("lNext", () => liveMove(1));
   bind("lDist", () => { L.dist = !L.dist; liveSave(); renderLive(); });
-  bind("lReveal", () => { if (!L.reveal && teacherToken() && !confirmReveal(steps)) return; L.reveal = !L.reveal; if (L.reveal) { fixPresent(steps); recordHit(steps); if (steps[L.k]) L.shown = { ...(L.shown || {}), [steps[L.k].qid]: true }; } liveSave(); renderLive(); if (L.reveal && steps[L.k] && steps[L.k].kind === "attack") window.scrollTo({ top: 0, behavior: "smooth" }); }); // 전투 장면은 맨 위(고정 머리 바로 아래)에 있다
+  bind("lReveal", async () => {
+    if (!L.reveal && teacherToken() && !confirmReveal(steps)) return;
+    // 공개 직전 2초 안에 낸 답도 피해에 들어가게 분포를 한 번 더 받는다(최대 3초)
+    if (!L.reveal && st && st.kind === "attack" && teacherToken() && !S.preview && !(L.hit || {})[st.qid]) {
+      const btn = $("lReveal"); if (btn) { btn.disabled = true; btn.textContent = "분포 받는 중…"; }
+      await Promise.race([pollOnce(st.qid), new Promise(r => setTimeout(r, 3000))]);
+      if (T.live !== L) return;
+    }
+    L.reveal = !L.reveal; if (L.reveal) { fixPresent(steps); recordHit(steps); if (steps[L.k]) L.shown = { ...(L.shown || {}), [steps[L.k].qid]: true }; } liveSave(); renderLive(); if (L.reveal && steps[L.k] && steps[L.k].kind === "attack") window.scrollTo({ top: 0, behavior: "smooth" }); }); // 전투 장면은 맨 위(고정 머리 바로 아래)에 있다
   bind("lClue", () => { L.clue = !L.clue; liveSave(); renderLive(); });
   bind("lCard", () => { L.card = !L.card; liveSave(); renderLive(); });
   bind("lLayer", () => { L.layerCard = !L.layerCard; liveSave(); renderLive(); });
@@ -976,7 +985,8 @@ async function openDraw(L) {
 }
 function liveBarsHTML(s, steps, layer) {
   const boss = bossState(s, steps, layer), hs = houseLive(steps);
-  const L = T.live; if (L.animQ && L.hit && L.hit[L.animQ]) boss.dmg -= L.hit[L.animQ].total; // 전투 장면이 움직이는 동안 위 막대는 공격 전 값(끝나면 renderLiveBars)
+  const L = T.live, aq = L.animQ || T.playing;
+  if (aq && L.hit && L.hit[aq] && steps.some(x => x.qid === aq && x.layer === layer)) boss.dmg -= L.hit[aq].total; // 전투 장면이 움직이는 동안 위 막대는 공격 전 값(끝나면 renderLiveBars)
   return `<div class="bar boss"><span class="bar-label">${layerOf(layer).boss.icon} ${esc(layerOf(layer).boss.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${boss.hp ? Math.max(0, (boss.hp - boss.dmg) / boss.hp * 100) : 100}%"></div></div><span class="bar-num">${boss.hp ? Math.max(0, boss.hp - boss.dmg) + "/" + boss.hp : "—"}</span></div>
     <div class="house-bars">${HOUSES.map(h => `<span class="hb" style="--hcolor:${h.color}">${h.icon}<i style="width:${hs.max ? Math.round((hs.avg[h.name] || 0) / hs.max * 100) : 0}%"></i><b>${hs.avg[h.name] != null ? hs.avg[h.name].toFixed(1) : "—"}</b></span>`).join("")}</div>`;
 }
@@ -991,7 +1001,7 @@ function confirmReveal(steps) {
 function liveMove(d) {
   const L = T.live, s = sessionById(L.sessionId), steps = stepsOf(s);
   L.k = Math.max(-1, Math.min(steps.length, L.k + d));
-  L.reveal = false; L.dist = false; L.clue = false; L.card = false; L.plus = 0; L.openedAt = Date.now();
+  L.reveal = false; L.dist = false; L.clue = false; L.card = false; L.plus = 0; L.openedAt = Date.now(); L.animQ = null;
   liveSave(); renderLive(); window.scrollTo(0, 0);
 }
 async function pollOnce(qid) {
@@ -1048,7 +1058,26 @@ function recordHit(steps) {
     const d = Logic.damage({ kind: "attack", ok: p.p === q.ans, conf: p.c });
     total += d; if (p.h) by[p.h] = (by[p.h] || 0) + d;
   });
-  L.hit[st.qid] = { total, by }; L.animQ = st.qid; // animQ: 다음 그리기에서 전투 장면을 한 번 움직인다
+  L.hit[st.qid] = { total, by };
+  if (!reducedMotion()) L.animQ = st.qid; // animQ: 다음 그리기에서 전투 장면을 한 번 움직인다(움직임 줄이기면 끝 상태만)
+}
+function reducedMotion() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+// 장면이 움직이는 동안(메모리에만, T.playing) 위 보스·기숙사 막대는 이 문제를 빼고 그린다
+function hideHit(qid) { return T.playing === qid; }
+// 이 기능 전에 저장된 수업 상태(sd2_live)에는 hit·shown이 없다 → 지금 문제 앞까지(공개 중이면 지금 문제도) 공개한 것으로 보고 채운다
+function migrateLive(L, steps) {
+  if (L.shown) return;
+  L.shown = {}; L.hit = L.hit || {};
+  steps.forEach((x, i) => {
+    if (i > L.k || (i === L.k && !L.reveal)) return;
+    if (!(L.snaps[x.qid] || []).length) return;
+    L.shown[x.qid] = true;
+    if (x.kind === "attack" && !L.hit[x.qid]) {
+      const q = qById(x.qid), by = {}; let total = 0;
+      L.snaps[x.qid].forEach(p => { const d = Logic.damage({ kind: "attack", ok: p.p === q.ans, conf: p.c }); total += d; if (p.h) by[p.h] = (by[p.h] || 0) + d; });
+      L.hit[x.qid] = { total, by };
+    }
+  });
 }
 /* ───────── 칠판 전투 장면(2026-12-01 효니 «RPG 도트 게임처럼 데미지») ─────────
  * 보스 공격 문제에서 «정답 공개»를 누르면 기숙사가 차례로 공격 → 피해 숫자 → 보스 흔들림 → HP 바 줄어듦 → 처치. */
@@ -1058,8 +1087,9 @@ function pxImg(px, img, alt, cls) {
 }
 function battleHTML(s, steps, st) {
   const L = T.live, boss = layerOf(st.layer).boss, b = bossState(s, steps, st.layer), h = (L.hit || {})[st.qid] || { total: 0, by: {} };
-  const after = b.hp ? Math.max(0, b.hp - b.dmg) : 0, before = b.hp ? Math.min(b.hp, after + h.total) : 0;
-  const play = L.animQ === st.qid && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 앞 문제에서 이미 처치됐으면 before도 0(0 → 0)
+  const after = b.hp ? Math.max(0, b.hp - b.dmg) : 0, before = b.hp ? Math.max(0, b.hp - (b.dmg - h.total)) : 0;
+  const play = L.animQ === st.qid && !reducedMotion();
   const shown = play ? before : after, pct = n => b.hp ? Math.round(n / b.hp * 100) : 100;
   const dead = !play && b.hp && after === 0;
   const msg = !teacherToken() ? "토큰 없이 시작해서 피해를 셀 수 없어."
@@ -1070,14 +1100,14 @@ function battleHTML(s, steps, st) {
       <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
       <div class="bt-boss ${dead ? "dead" : ""}" id="btBoss">${pxImg(boss.px, boss.img, boss.name)}</div>
     </div>
-    <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-track"><i id="btFill" style="width:${pct(shown)}%"></i></div><b class="bt-num" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
+    <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-hptrack"><i id="btFill" style="width:${pct(shown)}%"></i></div><b class="bt-hpnum" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
     <p class="bt-msg" id="btMsg">${esc(msg)}</p>
   </div>`;
 }
 function runBattle(st) {
   const L = T.live, el = $("battle");
   if (!el || !el.classList.contains("playing")) return;
-  L.animQ = null; liveSave();
+  L.animQ = null; liveSave(); T.playing = st.qid;
   const hp = Number(el.dataset.hp), after = Number(el.dataset.after);
   let cur = Number(el.dataset.before);
   const h = L.hit[st.qid], boss = layerOf(st.layer).boss;
@@ -1099,10 +1129,11 @@ function runBattle(st) {
     t += d ? 800 : 300;
   });
   setTimeout(() => {
-    if (!document.body.contains(el)) return;
+    if (T.playing === st.qid) T.playing = null;
+    if (!document.body.contains(el)) { renderLiveBars(); return; }
     setHp(after); el.classList.remove("playing");
     const msg = $("btMsg"), bossEl = $("btBoss");
-    if (hp && after === 0) { if (bossEl) bossEl.classList.add("dead"); if (msg) msg.textContent = "처치! " + boss.defeat; [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.12, i * 0.12)); }
+    if (hp && after === 0) { if (bossEl) bossEl.classList.add("dying"); if (msg) msg.textContent = "처치! " + boss.defeat; [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.12, i * 0.12)); }
     else if (msg) msg.textContent = h.total ? `이번 공격 피해 ${h.total}` : "이번 공격은 빗나갔어…";
     renderLiveBars();
   }, t + 200);
@@ -1115,7 +1146,7 @@ function studyHTML(q, b, st) {
 function houseLive(steps) {
   const L = T.live, sum = {}, who = {};
   steps.forEach(x => {
-    if (!(L.shown || {})[x.qid]) return; // 2026-12-01: 정답을 공개한 문제만(공개 전 막대가 움직이면 어느 기숙사가 맞혔는지 드러난다)
+    if (!(L.shown || {})[x.qid] || L.animQ === x.qid || hideHit(x.qid)) return; // 2026-12-01: 정답을 공개한 문제만(공개 전 막대가 움직이면 어느 기숙사가 맞혔는지 드러난다)
     const q = qById(x.qid);
     (L.snaps[x.qid] || []).forEach(p => {
       if (!p.h) return;
