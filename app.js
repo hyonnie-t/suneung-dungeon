@@ -176,6 +176,19 @@ function startApp() {
     });
     return;
   }
+  // 2026-12-01 효니 «2차시부터는 성향 테스트 안 해도 되지 않아?»: 이 기기에 저장이 없어도(태블릿이 바뀜·기록 지움)
+  // 첫 차시(ⓑ1)가 아니고 명단에 기숙사가 있으면 테스트 없이 바로 들어간다. 명단에 없거나 못 읽으면 지금처럼 테스트.
+  if (S.session.id !== SESSIONS[0].id) {
+    $("startBtn").disabled = true; $("startBtn").textContent = "기숙사 확인 중…";
+    fetchHouse().then(h => {
+      $("startBtn").disabled = false; renderGate();
+      if (!h) { startHouseTest(); return; }
+      S.house = h; S.houseSource = "server"; store.set("sd2:house:" + sid, { name, house: h, source: "server" });
+      toast("🏰 " + h + " 기숙사로 입장!");
+      startRun();
+    });
+    return;
+  }
   startHouseTest();
 }
 // 백엔드 명단의 기숙사 이름(없거나 실패하면 "")
@@ -400,6 +413,7 @@ function renderPlay() {
       : ok ? "어떤 단서를 보고 맞혔는지 한 줄로(친구에게 설명하듯)"
       : "왜 정답이 " + CIRCLE[q.ans - 1] + "인지 한 줄로" + (wrongAtk ? ` — ${Logic.NOTE_MIN}자 이상이면 +1점` : "");
     v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? b.clues : [] }) +
+      (ok && !isDemo ? (() => { const bs = layerOf(st.layer).boss; return `<div class="mini-hit" aria-hidden="true">${pxImg(bs.px, bs.img, "")}<b class="bt-pop">−${Logic.damage({ ...a, kind: "attack" })}</b></div>`; })() : "") +
       `<div class="feedback ${ok ? "ok" : "bad"}"><b class="lead">${lead}</b>
         <span class="pts-chip">${pts > 0 ? "+" : ""}${pts}점</span><br>${ok ? "" : "<b>왜?</b> "}${esc(q.exp)}${!isDemo && (!ok || clueOn) ? `<p class="clue-line"><b>🔑 핵심 단서</b> ${esc(b.card.trap)}</p>` : ""}</div>` +
       `<div class="card learn-card"><p class="h2">✍️ 설명 들으며 정리</p>
@@ -806,18 +820,21 @@ function renderLive() {
     body.innerHTML = liveEndHTML(s, steps, sIdx) + (L.layerCard ? layerCardHTML(layer) : "");
   } else {
     const q = qById(st.qid), b = bundleOf(st.bundle);
-    body.innerHTML = `<div class="live-grid ${L.card && st.kind === "demo" ? "with-card" : ""}"><div>${questionHTML(q, L.k + 1, steps.length, { kind: st.kind, big: true, clues: L.clue ? b.clues : [] })}</div>
+    body.innerHTML = (L.reveal && st.kind === "attack" ? battleHTML(s, steps, st) : "") +
+      `<div class="live-grid ${L.card && st.kind === "demo" ? "with-card" : ""}"><div>${questionHTML(q, L.k + 1, steps.length, { kind: st.kind, big: true, clues: L.clue ? b.clues : [] })}</div>
       ${L.card && st.kind === "demo" ? `<div>${conceptCardHTML(b, true)}</div>` : ""}</div>
+      ${L.reveal ? studyHTML(q, b, st) : ""}
       ${L.reveal ? `<div class="card ans-key-card"><p class="big-key ans">✅ 정답 열쇠 <b>${esc(resultKeyFor(sIdx, L.k))}</b></p><p>학생은 이 글자를 넣으면 자기 결과·해설·개념 카드를 봐. 개념 확인이 끝나면 «다음 ▶»을 눌러 다음 열쇠를 보여 줘.</p></div>` : ""}
       ${L.dist || L.reveal ? `<div class="card dist" id="distBox">${distHTML(q, L.snaps[st.qid] || [], L.reveal)}</div>` : ""}
       ${L.layerCard ? layerCardHTML(layer) : ""}`;
     if (L.reveal) markChoices(body, q, 0);
+    if (L.reveal && st.kind === "attack") runBattle(st);
   }
   const bind = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
   bind("lPrev", () => liveMove(-1));
   bind("lNext", () => liveMove(1));
   bind("lDist", () => { L.dist = !L.dist; liveSave(); renderLive(); });
-  bind("lReveal", () => { if (!L.reveal && teacherToken() && !confirmReveal(steps)) return; L.reveal = !L.reveal; if (L.reveal) fixPresent(steps); liveSave(); renderLive(); });
+  bind("lReveal", () => { if (!L.reveal && teacherToken() && !confirmReveal(steps)) return; L.reveal = !L.reveal; if (L.reveal) { fixPresent(steps); recordHit(steps); if (steps[L.k]) L.shown = { ...(L.shown || {}), [steps[L.k].qid]: true }; } liveSave(); renderLive(); if (L.reveal && steps[L.k] && steps[L.k].kind === "attack") window.scrollTo({ top: 0, behavior: "smooth" }); }); // 전투 장면은 맨 위(고정 머리 바로 아래)에 있다
   bind("lClue", () => { L.clue = !L.clue; liveSave(); renderLive(); });
   bind("lCard", () => { L.card = !L.card; liveSave(); renderLive(); });
   bind("lLayer", () => { L.layerCard = !L.layerCard; liveSave(); renderLive(); });
@@ -959,6 +976,7 @@ async function openDraw(L) {
 }
 function liveBarsHTML(s, steps, layer) {
   const boss = bossState(s, steps, layer), hs = houseLive(steps);
+  const L = T.live; if (L.animQ && L.hit && L.hit[L.animQ]) boss.dmg -= L.hit[L.animQ].total; // 전투 장면이 움직이는 동안 위 막대는 공격 전 값(끝나면 renderLiveBars)
   return `<div class="bar boss"><span class="bar-label">${layerOf(layer).boss.icon} ${esc(layerOf(layer).boss.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${boss.hp ? Math.max(0, (boss.hp - boss.dmg) / boss.hp * 100) : 100}%"></div></div><span class="bar-num">${boss.hp ? Math.max(0, boss.hp - boss.dmg) + "/" + boss.hp : "—"}</span></div>
     <div class="house-bars">${HOUSES.map(h => `<span class="hb" style="--hcolor:${h.color}">${h.icon}<i style="width:${hs.max ? Math.round((hs.avg[h.name] || 0) / hs.max * 100) : 0}%"></i><b>${hs.avg[h.name] != null ? hs.avg[h.name].toFixed(1) : "—"}</b></span>`).join("")}</div>`;
 }
@@ -1011,18 +1029,93 @@ function fixPresent(steps) {
   if (!st || st.kind !== "attack" || L.present[st.layer]) return;
   L.present[st.layer] = (L.snaps[st.qid] || []).length || 0;
 }
+// 2026-12-01: 피해는 «정답 공개» 때 찍어 둔 L.hit만 센다. 전에는 학생이 낼 때마다 HP가 줄어 칠판만 보고도 정답 쪽을 짐작할 수 있었고,
+// 공개 뒤에 늦게 낸 답까지 피해로 들어갔다.
 function bossState(s, steps, layer) {
-  const L = T.live;
+  const L = T.live; L.hit = L.hit || {};
   const atk = steps.filter(x => x.kind === "attack" && x.layer === layer);
   const present = L.present[layer] || 0;
   let dmg = 0;
-  atk.forEach(x => { const q = qById(x.qid); (L.snaps[x.qid] || []).forEach(p => { dmg += Logic.damage({ kind: "attack", ok: p.p === q.ans, conf: p.c }); }); });
+  atk.forEach(x => { if (L.hit[x.qid]) dmg += L.hit[x.qid].total; });
   return { hp: present ? Logic.bossHp(atk.length, present) : 0, dmg };
+}
+// 정답 공개 순간의 분포로 이 문제 피해를 찍는다(기숙사별). 한 문제에 한 번만.
+function recordHit(steps) {
+  const L = T.live, st = steps[L.k]; L.hit = L.hit || {};
+  if (!st || st.kind !== "attack" || L.hit[st.qid]) return;
+  const q = qById(st.qid), by = {}; let total = 0;
+  (L.snaps[st.qid] || []).forEach(p => {
+    const d = Logic.damage({ kind: "attack", ok: p.p === q.ans, conf: p.c });
+    total += d; if (p.h) by[p.h] = (by[p.h] || 0) + d;
+  });
+  L.hit[st.qid] = { total, by }; L.animQ = st.qid; // animQ: 다음 그리기에서 전투 장면을 한 번 움직인다
+}
+/* ───────── 칠판 전투 장면(2026-12-01 효니 «RPG 도트 게임처럼 데미지») ─────────
+ * 보스 공격 문제에서 «정답 공개»를 누르면 기숙사가 차례로 공격 → 피해 숫자 → 보스 흔들림 → HP 바 줄어듦 → 처치. */
+function pxImg(px, img, alt, cls) {
+  const src = px || img; if (!src) return "";
+  return `<img class="px ${cls || ""}" src="${esc(src)}" alt="${esc(alt || "")}" decoding="async"${px && img ? ` onerror="this.onerror=null;this.classList.remove('px');this.src='${esc(img)}'"` : ""}>`;
+}
+function battleHTML(s, steps, st) {
+  const L = T.live, boss = layerOf(st.layer).boss, b = bossState(s, steps, st.layer), h = (L.hit || {})[st.qid] || { total: 0, by: {} };
+  const after = b.hp ? Math.max(0, b.hp - b.dmg) : 0, before = b.hp ? Math.min(b.hp, after + h.total) : 0;
+  const play = L.animQ === st.qid && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const shown = play ? before : after, pct = n => b.hp ? Math.round(n / b.hp * 100) : 100;
+  const dead = !play && b.hp && after === 0;
+  const msg = !teacherToken() ? "토큰 없이 시작해서 피해를 셀 수 없어."
+    : !b.hp ? "이 층 첫 공격의 제출 인원이 없어 보스 HP를 정하지 못했어."
+    : play ? "공격!" : dead ? "처치! " + boss.defeat : h.total ? `이번 공격 피해 ${h.total}` : "이번 공격은 빗나갔어…";
+  return `<div class="card battle ${play ? "playing" : ""}" id="battle" data-before="${before}" data-after="${after}" data-hp="${b.hp}">
+    <div class="bt-stage">
+      <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
+      <div class="bt-boss ${dead ? "dead" : ""}" id="btBoss">${pxImg(boss.px, boss.img, boss.name)}</div>
+    </div>
+    <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-track"><i id="btFill" style="width:${pct(shown)}%"></i></div><b class="bt-num" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
+    <p class="bt-msg" id="btMsg">${esc(msg)}</p>
+  </div>`;
+}
+function runBattle(st) {
+  const L = T.live, el = $("battle");
+  if (!el || !el.classList.contains("playing")) return;
+  L.animQ = null; liveSave();
+  const hp = Number(el.dataset.hp), after = Number(el.dataset.after);
+  let cur = Number(el.dataset.before);
+  const h = L.hit[st.qid], boss = layerOf(st.layer).boss;
+  const heroes = [...el.querySelectorAll(".bt-hero")];
+  const setHp = n => { const f = $("btFill"), num = $("btNum"); if (f) f.style.width = (hp ? Math.round(n / hp * 100) : 100) + "%"; if (num) num.textContent = n + "/" + hp; };
+  let t = 400;
+  heroes.forEach(hero => {
+    const d = h.by[hero.dataset.h] || 0;
+    setTimeout(() => {
+      if (!document.body.contains(hero)) return;
+      hero.classList.add("done", d ? "atk" : "missed");
+      if (!d) return;
+      const bossEl = $("btBoss"); if (!bossEl) return;
+      bossEl.classList.remove("hit"); void bossEl.offsetWidth; bossEl.classList.add("hit");
+      const pop = document.createElement("b"); pop.className = "bt-pop"; pop.style.setProperty("--hcolor", hero.style.getPropertyValue("--hcolor")); pop.textContent = "−" + d;
+      bossEl.appendChild(pop); setTimeout(() => pop.remove(), 1200);
+      cur = Math.max(after, cur - d); setHp(cur); beep(330, 0.08); beep(220, 0.1, 0.06);
+    }, t);
+    t += d ? 800 : 300;
+  });
+  setTimeout(() => {
+    if (!document.body.contains(el)) return;
+    setHp(after); el.classList.remove("playing");
+    const msg = $("btMsg"), bossEl = $("btBoss");
+    if (hp && after === 0) { if (bossEl) bossEl.classList.add("dead"); if (msg) msg.textContent = "처치! " + boss.defeat; [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.12, i * 0.12)); }
+    else if (msg) msg.textContent = h.total ? `이번 공격 피해 ${h.total}` : "이번 공격은 빗나갔어…";
+    renderLiveBars();
+  }, t + 200);
+}
+// 정답 공개 뒤 칠판에서 같이 보는 칸: 정답·해설·핵심 단서
+function studyHTML(q, b, st) {
+  return `<div class="card study-card"><p class="h2">📚 같이 보기 — 정답 ${CIRCLE[q.ans - 1]}</p><p>${esc(q.exp)}</p>${st.kind !== "demo" && b.card && b.card.trap ? `<p class="clue-line"><b>🔑 핵심 단서</b> ${esc(b.card.trap)}</p>` : ""}</div>`;
 }
 // 기숙사 평균(수업 중 어림값): 지금까지 분포의 점수 합 ÷ 그 기숙사에서 한 번이라도 낸 학생 수. 최종은 «기숙사 포인트» 탭(제출 기준)
 function houseLive(steps) {
   const L = T.live, sum = {}, who = {};
   steps.forEach(x => {
+    if (!(L.shown || {})[x.qid]) return; // 2026-12-01: 정답을 공개한 문제만(공개 전 막대가 움직이면 어느 기숙사가 맞혔는지 드러난다)
     const q = qById(x.qid);
     (L.snaps[x.qid] || []).forEach(p => {
       if (!p.h) return;
