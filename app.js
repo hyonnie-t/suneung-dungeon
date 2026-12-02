@@ -1059,8 +1059,9 @@ function distHTML(q, picks, reveal) {
   const cnt = [0, 0, 0, 0, 0], sureWrong = picks.filter(p => p.c === "sure" && p.p !== q.ans).length;
   picks.forEach(p => { if (p.p >= 1 && p.p <= 5) cnt[p.p - 1]++; });
   const max = Math.max(1, ...cnt);
+  // 2026-12-02(출처: 효니 말 «응, 숨겨»): 공개 전엔 보기별 인원을 칠판에 띄우지 않는다 — 학생이 칠판 보기 글을 보고 많이 고른 쪽을 따라 고를 수 있어서. 제출 인원만.
   return `<div class="q-meta"><span><b>제출 ${n}명</b></span>${reveal ? `<span class="warn">🔥 확신했는데 틀림 ${sureWrong}명</span>` : `<span>정답은 아직 숨김</span>`}</div>
-    <div class="dist-rows">${q.ch.map((c, i) => `<div class="dist-row ${reveal && i + 1 === q.ans ? "right" : ""}"><span class="dn">${CIRCLE[i]}</span><div class="dist-track"><i style="width:${Math.round(cnt[i] / max * 100)}%"></i></div><span class="dc">${cnt[i]}</span></div>`).join("")}</div>
+    ${!reveal ? `<p class="hint dist-wait">보기별 인원은 «정답 공개» 때 보여 줘.</p>` : `<div class="dist-rows">${q.ch.map((c, i) => `<div class="dist-row ${reveal && i + 1 === q.ans ? "right" : ""}"><span class="dn">${CIRCLE[i]}</span><div class="dist-track"><i style="width:${Math.round(cnt[i] / max * 100)}%"></i></div><span class="dc">${cnt[i]}</span></div>`).join("")}</div>`}
     ${!teacherToken() ? `<p class="hint">토큰 없이 시작해서 분포를 못 불러와. «설정»에서 토큰을 넣고 다시 시작해.</p>` : ""}`;
 }
 // 보스: 층의 공격 문항 수 × (그 층 첫 공격 문제를 공개할 때 제출 인원) × Logic.BOSS_RATE(0.8). 피해는 정답 공개 때 분포 기준(정답 1, 확신 정답 2, 확신 오답은 반격 +1)
