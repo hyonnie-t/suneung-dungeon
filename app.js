@@ -944,7 +944,7 @@ async function openDraw(L) {
   try { await loadRoster(); } catch (e) { toast(e.message || "명단을 못 불러왔어"); return; }
   const abs = absentNums(L);
   const all = T.roster.filter(r => r.studentId.slice(0, 3) === L.gb);
-  if (!all.length) { toast("이 반 확정 명단이 없어(«기숙사 배정»에서 확정)"); return; }
+  if (!all.length) { toast("이 반 기숙사 명단이 아직 없어"); return; }
   const list = all.filter(r => !abs.includes(String(Number(r.studentId.slice(3)))));
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1182,11 +1182,11 @@ function renderAssign() {
   // 2026-11-25 수업 뒤: 전자칠판에 띄워도 «성적으로 나눴다»가 안 보이게, 배정 방식·성적·상중하는 «교사용» 칸을 열어야 보인다
   const open = !!T.assignOpen;
   v.innerHTML = `<div class="card"><h2 class="h2">3학년 기숙사</h2>
-    <p class="hint">칠판에 발표할 때는 <b>«수업 진행» 대기실의 🎲 기숙사 발표</b>를 써(뽑기처럼 한 명씩, 점수 없음).</p>
     <div class="row3">${tokenField()}<span></span><span></span></div>
     <p id="aErr" class="err" style="color:var(--bad)"></p>
-    <div class="btn-row"><button class="btn" type="button" id="aRoster">확정 명단 보기</button><button class="btn ghost" type="button" id="aOpen">${open ? "🔒 교사용 닫기" : "🔒 교사용 열기"}</button></div></div>
+    <div class="btn-row"><button class="btn" type="button" id="aRoster">기숙사 명단 보기</button><button class="btn ghost" type="button" id="aOpen">${open ? "🔒 교사용 닫기" : "🔒 교사용 열기"}</button></div></div>
     ${open ? `<div class="card teacher-only"><p class="warn-box">교사 전용 — 칠판에 띄우지 말 것</p>
+    <p class="hint">칠판 발표는 <b>«수업 진행» 대기실의 🎲 기숙사 발표</b>(한 명씩 이름이 돌다 멈춤, 점수 없음).</p>
     <p>반마다 학기말 합계로 줄을 세워 4명씩 띠를 짓고, 띠마다 기숙사 4곳에 1명씩 넣은 뒤 같은 띠 안에서 맞바꿔 기숙사 평균을 맞춘다. 학생은 성향 테스트 뒤 이 기숙사를 결과로 본다(테스트 답과 상관없음).</p>
     <div class="row3"><label class="field"><span>성적 기준</span><select id="basisIn"><option value="both">학기말 합계(수행 30 + 지필 70)</option><option value="exam">지필만</option></select></label><span></span><span></span></div>
     <div class="btn-row"><button class="btn primary" type="button" id="aPrev">미리보기</button>${a && a.result === "success" ? `<button class="btn" type="button" id="aConfirm" ${a.confirmed ? "disabled" : ""}>${a.confirmed ? "확정됨 ✓" : "이대로 확정"}</button>` : ""}</div></div>` : ""}
@@ -1219,7 +1219,7 @@ function renderAssign() {
 }
 /* 확정 명단: 반마다 기숙사 4칸에 이름. 미리보기를 불러 둔 상태면 반 안 순위로 상·중·하 띠를 붙인다(교사 화면 전용, 칠판에 띄우지 말 것). */
 function rosterHTML(list, a) {
-  if (!list.length) return `<div class="card"><p>확정된 명단이 없어.</p></div>`;
+  if (!list.length) return `<div class="card"><p>아직 기숙사 명단이 없어.</p></div>`;
   const tier = {};
   if (a && a.list) {
     const byBan = {};
@@ -1230,7 +1230,7 @@ function rosterHTML(list, a) {
   }
   const byBan = {};
   list.forEach(s => { (byBan[s.studentId.slice(1, 3)] = byBan[s.studentId.slice(1, 3)] || []).push(s); });
-  return `<div class="card"><h2 class="h2">확정 명단 — 기숙사별</h2>${Object.keys(tier).length ? `<p class="hint">이름 옆 상·중·하는 반 안 학기말 합계 순위(세 등분). 학생에게 보이지 말 것.</p>` : T.assignOpen ? `<p class="hint">«미리보기»를 먼저 누르면 이름 옆에 상·중·하 띠가 같이 나와.</p>` : ""}
+  return `<div class="card"><h2 class="h2">기숙사 명단</h2>${Object.keys(tier).length ? `<p class="hint">이름 옆 상·중·하는 반 안 학기말 합계 순위(세 등분). 학생에게 보이지 말 것.</p>` : T.assignOpen ? `<p class="hint">«미리보기»를 먼저 누르면 이름 옆에 상·중·하 띠가 같이 나와.</p>` : ""}
     ${Object.entries(byBan).sort().map(([ban, arr]) => `<h3 class="bank-b">${Number(ban)}반 (${arr.length}명)</h3>
       <div class="roster-grid">${HOUSES.map(h => { const ms = arr.filter(s => s.house === h.name).sort((x, y) => x.studentId < y.studentId ? -1 : 1);
         const cnt = { 상: 0, 중: 0, 하: 0 }; ms.forEach(s => { if (tier[s.studentId]) cnt[tier[s.studentId]]++; });
@@ -1254,7 +1254,7 @@ function assignHTML(a) {
 function renderPoints() {
   const v = $("tPoints");
   if (!T.rows) {
-    v.innerHTML = `<div class="card"><h2 class="h2">기숙사 포인트 불러오기</h2><p class="hint">게임활동_로그의 «수능던전_» 제출과 확정된 기숙사 명단을 읽어 차시마다 순위 포인트(40·30·20·10)와 보너스(보스 처치·전원 참여·성장 각 +5)를 계산해. 평균의 분모는 명단 − 결석, 안 낸 학생은 0점.</p>
+    v.innerHTML = `<div class="card"><h2 class="h2">기숙사 포인트 불러오기</h2><p class="hint">게임활동_로그의 «수능던전_» 제출과 기숙사 명단을 읽어 차시마다 순위 포인트(40·30·20·10)와 보너스(보스 처치·전원 참여·성장 각 +5)를 계산해. 평균의 분모는 명단 − 결석, 안 낸 학생은 0점.</p>
       <div class="row3">${tokenField()}<label class="field"><span>반</span><input id="banIn2" type="text" inputmode="numeric" maxlength="2" value="${esc(T.ban || "5")}"></label><span></span></div>
       <p id="pErr" class="err" style="color:var(--bad)"></p><button class="btn primary" type="button" id="pLoad" ${T.loading ? "disabled" : ""}>${T.loading ? "불러오는 중…" : "불러오기"}</button></div>`;
     $("pLoad").addEventListener("click", loadPoints);
@@ -1291,7 +1291,7 @@ function renderPoints() {
   v.innerHTML = `<div class="card"><div class="q-meta"><span><b>${Number(T.ban)}반</b> · 명단 ${roster.length}명</span><span><button class="btn" type="button" id="pReload">새로고침</button> <button class="btn" type="button" id="pCopy">표 복사</button> <button class="btn" type="button" id="pBan">반 바꾸기</button></span></div>
     <h2 class="h2" style="margin-top:10px">누적 기숙사 포인트 (수능 던전)</h2>
     <ol class="rank">${cumRank.map(x => `<li style="--hcolor:${x.h.color}">${x.h.icon} ${esc(x.h.name)} <b>${x.p}</b></li>`).join("")}</ol>
-    ${roster.length ? "" : `<p class="warn-box">확정된 기숙사 명단이 없어. «기숙사 배정»에서 확정해야 분모(출석자 전원)를 셀 수 있어.</p>`}</div>
+    ${roster.length ? "" : `<p class="warn-box">기숙사 명단이 아직 없어서 평균의 분모(출석자 전원)를 못 세.</p>`}</div>
     ${blocks.map(b => `<div class="card"><h3 class="h2">${esc(b.s.title)} ${b.res.slain ? "· 🏆 보스 처치" : `· 보스 ${b.res.totalDmg}/${b.res.hp}`}</h3>
       <label class="field"><span>결석 번호(쉼표로, 이 기기에 저장)</span><input class="absIn" data-key="${esc(b.key)}" type="text" value="${esc(b.absent)}"></label>
       <table class="tbl"><thead><tr><th>기숙사</th><th>출석</th><th>제출</th><th>평균</th><th>순위</th><th>보스</th><th>전원</th><th>성장</th><th>합</th></tr></thead><tbody>
@@ -1324,7 +1324,7 @@ function membersHTML(roster, blocks) {
   const head = blocks.map(b => `<th>${esc(b.s.title.split(" ")[0])}</th>`).join("");
   return `<div class="card ${open ? "teacher-only" : ""}"><div class="q-meta"><h3 class="h2">기숙사별 모둠원 현황</h3>
       <button class="btn ${open ? "primary" : "ghost"}" type="button" id="mPts" aria-pressed="${open}">${open ? "🙈 개인 점수 숨기기" : "👁 개인 점수 보기"}</button></div>
-    <p class="hint">${open ? "교사 전용 — 개인 점수(던전 제출 점수)가 보여. 칠판에 띄우지 말 것." : "제출했으면 ✓, 안 냈으면 «안 냄». 학기말 성적은 여기 안 나와."}</p>
+    <p class="hint">${open ? "교사 전용 — 개인 점수(던전 제출 점수)가 보여. 칠판에 띄우지 말 것." : "제출했으면 ✓, 안 냈으면 «안 냄»."}</p>
     <div class="roster-grid">${HOUSES.map(h => {
       const ms = roster.filter(r => r.house === h.name).sort((a, b) => a.studentId < b.studentId ? -1 : 1);
       return `<div class="roster-col m-col" style="--hcolor:${h.color}"><b>${h.icon} ${esc(h.name)} · ${ms.length}명</b>
