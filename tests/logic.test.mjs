@@ -45,6 +45,27 @@ test("보스 반격: 확신 오답만, HP는 최대 위로 안 오르고 쓰러�
     [{ before: 10, mid: 9, after: 10 }, { before: 10, mid: 6, after: 7 }, { before: 7, mid: 0, after: 0 }, { before: 0, mid: 0, after: 0 }]);
 });
 
+test("보스 HP 배수 0.8: 2문항 × 25명 = 40", () => {
+  assert.equal(Logic.BOSS_RATE, 0.8);
+  assert.equal(Logic.bossHp(2, 25), 40);
+});
+
+test("보기 섞기: 같은 seed면 같은 순서, 순열, 학생마다 다름, (가)~(마) 구간형은 안 섞음", () => {
+  const ch = ["가", "나", "다", "라", "마"];
+  const a = Logic.choiceOrder("10501:L1-03", ch);
+  assert.deepEqual(a, Logic.choiceOrder("10501:L1-03", ch));
+  assert.deepEqual([...a].sort(), [0, 1, 2, 3, 4]);
+  const seen = new Set();
+  for (let n = 1; n <= 30; n++) seen.add(Logic.choiceOrder("105" + String(n).padStart(2, "0") + ":L1-03", ch).join(""));
+  assert.ok(seen.size >= 20, "30명 중 순서가 20가지 넘게 달라야: " + seen.size);
+  // 정답(원래 3번) 자리가 한 번호에 몰리지 않음
+  const pos = [0, 0, 0, 0, 0];
+  for (let n = 1; n <= 300; n++) pos[Logic.choiceOrder("s" + n + ":q", ch).indexOf(2)]++;
+  assert.ok(Math.min(...pos) > 30, "정답 자리 고르게: " + pos);
+  assert.deepEqual(Logic.choiceOrder("x", ["(가)", "(나)", "(다)", "(라)", "(마)"]), [0, 1, 2, 3, 4]);
+  G.QUESTIONS.filter(q => q.ch.every(c => /^\([가-하]\)$/.test(c))).forEach(q => assert.deepEqual(Logic.choiceOrder("x:" + q.id, q.ch), [0, 1, 2, 3, 4]));
+});
+
 test("결산 순위는 반올림 전 평균으로", () => {
   const roster = ["30501", "30502", "30503", "30504", "30505", "30506"].map((id, i) => ({ studentId: id, house: i < 3 ? "청룡" : "백호" }));
   const subs = { "30501": { pts: 10 }, "30502": { pts: 10 }, "30503": { pts: 11 }, "30504": { pts: 10 }, "30505": { pts: 10 }, "30506": { pts: 10.9 } };
@@ -69,11 +90,11 @@ test("기숙사 결산: 분모는 출석자 전원, 미제출 0점, 보너스", 
   assert.equal(r.houses["백호"].rankPts, 40);
   assert.equal(r.houses["백호"].bonus.full, 5); assert.equal(r.houses["청룡"].bonus.full, 0);
   assert.equal(r.houses["청룡"].bonus.growth, 5, "정답률 0.5 → 1.0");
-  assert.equal(r.hp, Math.ceil(6 * 3 * 0.9), "HP 인원 = 낸 학생 3명"); assert.equal(r.slain, false, "피해 14 < HP 17"); assert.equal(r.houses["청룡"].bonus.boss, 0);
+  assert.equal(r.hp, Math.ceil(6 * 3 * 0.8), "HP 인원 = 낸 학생 3명"); assert.equal(r.slain, false, "피해 14 < HP 15"); assert.equal(r.houses["청룡"].bonus.boss, 0);
   const strong = { ...subs, "30503": { ...subs["30503"], dmg: 8 } };
-  assert.equal(Logic.sessionHouses(roster, strong, [], null, 6).slain, true, "피해 18 ≥ HP 17");
-  const healed = { ...strong, "30504": { ...subs["30504"], heal: 2 } };
-  assert.equal(Logic.sessionHouses(roster, healed, [], null, 6).slain, false, "피해 18 − 반격 2 = 16 < 17");
+  assert.equal(Logic.sessionHouses(roster, strong, [], null, 6).slain, true, "피해 18 ≥ HP 15");
+  const healed = { ...strong, "30504": { ...subs["30504"], heal: 4 } };
+  assert.equal(Logic.sessionHouses(roster, healed, [], null, 6).slain, false, "피해 18 − 반격 4 = 14 < 15");
   const r2 = Logic.sessionHouses(roster, subs, ["30502"], null, 6);
   assert.equal(r2.houses["청룡"].avg, 10, "결석은 분모에서 뺀다");
   assert.equal(r2.houses["청룡"].bonus.full, 5);

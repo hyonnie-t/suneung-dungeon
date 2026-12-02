@@ -85,6 +85,9 @@ function mockQuestions(n) {
 
 /* ───────── 문항 그리기(학생·교사 공용) ───────── */
 // opt.clues: 형광펜 칠할 단서 / opt.big: 교사 화면 / opt.kind: 'demo'|'attack'
+// opt.order: 보기 섞기(Logic.choiceOrder). 화면 번호는 1부터 새로 매기고 data-n은 원래 번호라 고르기·저장·채점은 그대로
+// 학생이 풀 때 쓰는 보기 순서. 시범 문제(칠판에서 같이 풂)는 섞지 않는다
+function myOrder(q) { return Logic.choiceOrder((S.sid || "") + ":" + q.id, q.ch); }
 function questionHTML(q, n, total, opt) {
   opt = opt || {};
   const L = layerOf(q.layer);
@@ -101,7 +104,7 @@ function questionHTML(q, n, total, opt) {
     <div class="q-meta"><span>${kindTag} <span class="tag pts">${esc(q.type)}</span></span><span>${n} / ${total} · ${esc(L.short)}</span></div>
     ${q.fresh ? `<p class="q-fresh"><span class="tag fresh">🔥 올해 수능</span> 고3 선배들이 ${q.fresh === "2027" ? "2026년 11월 19일에" : "올해"} 실제로 푼 문제야</p>` : ""}
     <p class="q-stem">${esc(q.q)}</p>${box}${note}${self}${bogi}
-    <div class="choices ${long ? "long" : ""}">${q.ch.map((c, i) => `<button type="button" class="choice" data-n="${i + 1}"><span class="num">${i + 1}</span><span>${esc(c)}</span></button>`).join("")}</div>
+    <div class="choices ${long ? "long" : ""}">${(opt.order || q.ch.map((_, i) => i)).map((o, i) => `<button type="button" class="choice" data-n="${o + 1}"><span class="num">${i + 1}</span><span>${esc(q.ch[o])}</span></button>`).join("")}</div>
     <p class="src">출처: ${esc(q.src)}</p>
   </div>`;
 }
@@ -361,6 +364,7 @@ function renderPlay() {
       <p>오늘은 선생님이 <b>시범 문제</b>를 칠판에서 같이 풀며 개념을 설명하고, 바로 같은 개념의 <b>보스 공격 문제</b>를 네가 혼자 풀어.</p>
       <p>문제마다 <b>자신감</b>을 골라: 🔥 확신(+3/−1) · 🙂 아마도(+2) · 🎲 모르겠다(+1). 기숙사 점수는 기숙사원 <b>평균</b>이라 한 명 한 명이 다 중요해.</p>
       <p>🔥 확신 정답은 보스에게 <b>2배 피해</b>, 🔥 확신 오답은 <b>보스가 반격해서 HP가 1 회복</b>돼.</p>
+      <p>⚔️ 보스 공격 문제는 <b>보기 순서가 사람마다 달라</b>. 친구한테 번호를 알려 줘도 소용없어 — 정답 공개 뒤엔 칠판과 같은 순서로 돌아와.</p>
       <p class="hint">${h ? h.icon + " " + esc(h.name) + " 기숙사" : ""}</p></div>` + keyBoxHTML("선생님 칠판에 뜬 <b>열쇠 글자</b>를 넣으면 첫 문제가 열려.") + prevCardsHTML();
     bindKey(); rise(v); return;
   }
@@ -368,13 +372,15 @@ function renderPlay() {
   const q = qById(st.qid);
   if (ph === "q" || ph === "locked") {
     const a = S.run.answers[st.qid];
-    v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind }) +
+    const order = st.kind === "attack" ? myOrder(q) : null;
+    const shown = n => CIRCLE[order ? order.indexOf(n - 1) : n - 1]; // 원래 번호 → 이 학생 화면 번호
+    v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, order }) +
       cardAgainHTML(st, ph) +
       (ph === "q"
         ? `<div class="card conf-card"><p class="h2">자신감</p><div class="conf-row">${CONF.map(c => `<button type="button" class="conf ${S.run.conf === c.id ? "on" : ""}" data-c="${c.id}"><b>${c.label}</b><small>${st.kind === "demo" ? "시범은 내면 +1" : c.hint}</small></button>`).join("")}</div>
            <button class="btn-main" type="button" id="lockBtn" disabled>제출하기</button><p class="hint">제출하면 바꿀 수 없어.</p></div>
            <details class="more late"><summary>못 풀었는데 선생님이 다음으로 넘어갔어</summary>${keyBoxHTML("칠판의 지금 <b>열쇠 글자</b>를 넣으면 거기로 가(이 문제는 0점).")}</details>`
-        : `<div class="card locked-card"><p class="lead-ok">✔ 제출했어 — ${CIRCLE[a.pick - 1]} · ${esc((CONF.find(c => c.id === a.conf) || CONF[2]).label)}</p><p>정답과 해설은 칠판에서 같이 봐. 선생님이 <b>다음 🔑 열쇠</b>를 보여 주면 네 결과부터 보여 줄게.</p></div>` + keyBoxHTML("칠판의 다음 <b>🔑 열쇠</b>"));
+        : `<div class="card locked-card"><p class="lead-ok">✔ 제출했어 — ${shown(a.pick)} ·${esc((CONF.find(c => c.id === a.conf) || CONF[2]).label)}</p><p>정답과 해설은 칠판에서 같이 봐. 선생님이 <b>다음 🔑 열쇠</b>를 보여 주면 네 결과부터 보여 줄게.</p></div>` + keyBoxHTML("칠판의 다음 <b>🔑 열쇠</b>"));
     if (ph === "q") {
       const ready = () => { $("lockBtn").disabled = !(S.run.picked && S.run.conf); };
       v.querySelectorAll(".choice").forEach(b => {
@@ -408,7 +414,9 @@ function renderPlay() {
     const notePrompt = !a ? "정답이 " + CIRCLE[q.ans - 1] + "인 근거를 자료에서 찾아 한 줄로"
       : ok ? "어떤 단서를 보고 맞혔는지 한 줄로(친구에게 설명하듯)"
       : "왜 정답이 " + CIRCLE[q.ans - 1] + "인지 한 줄로" + (wrongAtk ? ` — ${Logic.NOTE_MIN}자 이상이면 +1점` : "");
-    v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? cluesFor(S.session, st.bundle) : [] }) +
+    // 공격 문제는 풀 때 보기를 섞었다 → 결과는 원래 순서(칠판 «정답 ③»과 같은 번호)로 돌려 보여 준다
+    v.innerHTML = (!isDemo && myOrder(q).some((o, i) => o !== i) ? `<p class="hint order-back">↩ 보기가 칠판과 같은 순서로 돌아왔어. 네가 고른 보기에 표시가 있어.</p>` : "") +
+      questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? cluesFor(S.session, st.bundle) : [] }) +
       (ok && !isDemo ? (() => { const bs = layerOf(st.layer).boss; return `<div class="mini-hit" aria-hidden="true">${pxImg(bs.px, bs.img, "")}<b class="bt-pop">−${Logic.damage({ ...a, kind: "attack" })}</b></div>`; })() : "") +
       `<div class="feedback ${ok ? "ok" : "bad"}"><b class="lead">${lead}</b>
         <span class="pts-chip">${pts > 0 ? "+" : ""}${pts}점</span><br>${ok ? "" : "<b>왜?</b> "}${esc(q.exp)}${!isDemo && (!ok || clueOn) ? `<p class="clue-line"><b>🔑 핵심 단서</b> ${esc(b.card.trap)}</p>` : ""}</div>` +
@@ -469,7 +477,7 @@ function finishRun() {
     ${missed ? `<p class="hint">놓친 문제 ${missed}개는 0점이야.</p>` : ""}
     <p class="hint">내 점수는 기숙사 <b>평균</b>에 들어가. 지금까지 결과는 자동으로 저장됐어. «왜 틀렸나»를 쓰고 보내면 +1점씩 더해져.</p></div>
     ${wrongs.length ? `<div class="card rise"><h2 class="h2">틀린 보스 공격 문제 — «왜 틀렸나» 한 줄 (하나에 +1, ${Logic.NOTE_MIN}자 이상)</h2>
-      ${wrongs.map((a, i) => { const q = qById(a.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p><p class="ex">내 답 ${CIRCLE[a.pick - 1]} · 정답 ${CIRCLE[q.ans - 1]} ${esc(q.ch[q.ans - 1])}<br>${esc(q.exp)}</p>
+      ${wrongs.map((a, i) => { const q = qById(a.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p><p class="ex">내 답 ${CIRCLE[a.pick - 1]} ${esc(q.ch[a.pick - 1])} · 정답 ${CIRCLE[q.ans - 1]} ${esc(q.ch[q.ans - 1])}<br>${esc(q.exp)}</p>
         <label class="field note-box"><span>왜 헷갈렸는지 한 줄</span><textarea name="why_${i}" data-q="${esc(a.id)}" placeholder="떠오르는 대로 한 줄">${esc(S.run.notes[a.id] || "")}</textarea></label></div>`; }).join("")}</div>` : ""}
     <div class="card rise"><h2 class="h2">📖 오늘의 도감</h2>${S.run.cards.map(id => conceptCardHTML(bundleOf(id))).join("") || "<p>아직 모은 카드가 없어.</p>"}</div>
     <div class="card rise"><p id="endErr" class="err" style="color:var(--bad)"></p>
@@ -652,7 +660,7 @@ function startMock(n) {
 function renderMock() {
   const m = S.mock, q = qById(m.qids[m.idx]), v = $("mockView");
   $("mockProg").textContent = `${m.idx + 1} / ${m.qids.length}`;
-  v.innerHTML = questionHTML(q, m.idx + 1, m.qids.length) +
+  v.innerHTML = questionHTML(q, m.idx + 1, m.qids.length, { order: myOrder(q) }) +
     `<div class="btn-row"><button class="btn" type="button" id="prevBtn" ${m.idx === 0 ? "disabled" : ""}>◀ 이전</button>
      <button class="btn primary" type="button" id="nextBtn">${m.idx + 1 < m.qids.length ? "다음 ▶" : "답안 제출"}</button></div>
      <p class="hint">답한 문제 ${Object.keys(m.picks).length} / ${m.qids.length}</p>`;
@@ -700,7 +708,7 @@ function gradeMock(timeout) {
     <button class="btn-main" type="button" id="submitBtn">제출하고 복사하기</button>
     <p class="hint">보낼 때 결과가 복사돼.</p>
     ${PADLET_BOX}</div>
-    <div class="card rise"><h2 class="h2">틀린 문제 해설</h2>${m.results.filter(r => !r.ok).map(r => { const q = qById(r.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p><p class="ex">내 답 ${r.pick ? CIRCLE[r.pick - 1] : "(안 함)"} · 정답 ${CIRCLE[q.ans - 1]} ${esc(q.ch[q.ans - 1])}<br>${esc(q.exp)}</p><p class="src">출처: ${esc(q.src)}</p></div>`; }).join("") || "<p>전부 맞혔어!</p>"}</div>`;
+    <div class="card rise"><h2 class="h2">틀린 문제 해설</h2>${m.results.filter(r => !r.ok).map(r => { const q = qById(r.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p><p class="ex">내 답 ${r.pick ? esc(q.ch[r.pick - 1]) : "(안 함)"} · 정답 ${esc(q.ch[q.ans - 1])}<br>${esc(q.exp)}</p><p class="src">출처: ${esc(q.src)}</p></div>`; }).join("") || "<p>전부 맞혔어!</p>"}</div>`;
   $("copyBtn").addEventListener("click", copyOut);
   syncPadlet();
   $("submitBtn").addEventListener("click", async () => {
@@ -1053,7 +1061,7 @@ function distHTML(q, picks, reveal) {
     <div class="dist-rows">${q.ch.map((c, i) => `<div class="dist-row ${reveal && i + 1 === q.ans ? "right" : ""}"><span class="dn">${CIRCLE[i]}</span><div class="dist-track"><i style="width:${Math.round(cnt[i] / max * 100)}%"></i></div><span class="dc">${cnt[i]}</span></div>`).join("")}</div>
     ${!teacherToken() ? `<p class="hint">토큰 없이 시작해서 분포를 못 불러와. «설정»에서 토큰을 넣고 다시 시작해.</p>` : ""}`;
 }
-// 보스: 층의 공격 문항 수 × (그 층 첫 공격 문제를 공개할 때 제출 인원) × Logic.BOSS_RATE(0.9). 피해는 정답 공개 때 분포 기준(정답 1, 확신 정답 2, 확신 오답은 반격 +1)
+// 보스: 층의 공격 문항 수 × (그 층 첫 공격 문제를 공개할 때 제출 인원) × Logic.BOSS_RATE(0.8). 피해는 정답 공개 때 분포 기준(정답 1, 확신 정답 2, 확신 오답은 반격 +1)
 function fixPresent(steps) {
   const L = T.live, st = steps[L.k];
   if (!st || st.kind !== "attack" || L.present[st.layer]) return;
