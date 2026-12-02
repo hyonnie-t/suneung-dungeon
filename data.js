@@ -47,7 +47,12 @@ const SESSIONS = [
   { id: "L5", gameId: "L5", group: "split", title: "L5 일제 통치·3·1·임정", desc: "유연 +2 · 묶음 3개", parts: [{ layer: "L5" }] },
   { id: "L6", gameId: "L6", group: "split", title: "L6 무장 투쟁·민족 문화·사회 운동", desc: "유연 +2 · 묶음 3개", parts: [{ layer: "L6" }] },
   { id: "L7", gameId: "L7", group: "split", title: "L7 현대", desc: "층 하나 · 묶음 3개", parts: [{ layer: "L7" }] },
-  { id: "mock", gameId: "모의고사", group: "split", title: "통합 모의고사 20문항", desc: "유연 반 한 차시 · 개인전 25분 · 올해 수능 10 + 예전 기출 10", mockOnly: true, mockCount: 20 }
+  { id: "mock", gameId: "모의고사", group: "split", title: "통합 모의고사 20문항", desc: "유연 반 한 차시 · 개인전 25분 · 올해 수능 10 + 예전 기출 10", mockOnly: true, mockCount: 20 },
+  // 복습 차시(2026-12-02): ⓑ5 뒤 남는 시간에 시간 순서대로. 맨 뒤에 둔다(앞 차시 순서가 바뀌면 열쇠 글자가 바뀜). ⓑ에 안 나온 문제만(plan.js REVIEW)
+  { id: "r1", gameId: "r1", group: "review", review: true, title: "복1 조선 후기 정치 + 사회 변화", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L1" }, { layer: "L2" }] },
+  { id: "r2", gameId: "r2", group: "review", review: true, title: "복2 개항·개화 + 동학·국권 피탈", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L3" }, { layer: "L4" }] },
+  { id: "r3", gameId: "r3", group: "review", review: true, title: "복3 일제 통치 + 독립운동·사회 운동", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L5" }, { layer: "L6" }] },
+  { id: "r4", gameId: "r4", group: "review", review: true, title: "복4 현대", desc: "복습 · ⓑ에 안 나온 문제 · 묶음 3개", parts: [{ layer: "L7" }] }
 ];
 
 // 던전 클리어 칭호(정답률 기준, 위에서부터 검사)
