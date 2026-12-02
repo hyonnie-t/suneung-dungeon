@@ -47,6 +47,7 @@ body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--serif);
 .hint{margin:6px 0 0;font:16px var(--sans);color:var(--muted)}
 .err{min-height:1.2em;color:#ffb3b3;font:700 15px var(--sans);margin:6px 2px}
 .more summary{cursor:pointer;font:600 16px var(--sans);color:var(--muted);margin-top:8px}
+.pick-sub{margin:16px 0 8px}
 
 .btn-main{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--torch);color:#1c1921;font:800 1.15rem var(--sans);cursor:pointer;box-shadow:0 5px 0 var(--torch-deep)}
 .btn-main:active{transform:translateY(3px);box-shadow:0 2px 0 var(--torch-deep)}

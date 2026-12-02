@@ -103,12 +103,44 @@ const BUNDLES = [
       trap: "전태일 = 1970년 박정희 정부. OECD 가입·금융 실명제 = 김영삼 정부." } }
 ];
 
-/* 차시 → 묶음 순서. 층 하나 차시는 그 층 묶음 전부(공격 2), 두 층 차시는 core 묶음만(공격 1). */
+/* 복습 차시(복1~복4, 2026-12-02, 출처: 효니 말 «2차시씩 묶어서», «그래도 시간 순서 1~7로»):
+ * 같은 묶음·개념 카드에, ⓑ1~ⓑ5 시범·공격과 ⓑ5 모의고사 15문항에 안 나온 문항만 쓴다(테스트가 잡는다).
+ * attacks는 앞에서부터: 두 층 복습은 1개, 층 하나(복4)는 2개. */
+const REVIEW = {
+  L1a: { demo: "L1-03", attacks: ["L1-15"], clues: ["선혜청", "공납을 토지 결수에 따라"] },
+  L1b: { demo: "L1-13", attacks: ["L1-14"], clues: ["상복을 입는 기간", "두 차례에 걸쳐"] },
+  L1c: { demo: "L1-07", attacks: ["L1-12"], clues: ["붕당의 폐해를 극복", "균역법"] },
+  L2a: { demo: "L2-17", attacks: ["L2-18"], clues: ["홍경래", "정주성을 차지하고"] },
+  L2b: { demo: "L2-06", attacks: ["L2-20"], clues: ["담배밭", "상평통보"] },
+  L2c: { demo: "L2-05", attacks: ["L2-19"], clues: ["김홍도의 풍속화", "서당"] },
+  L3a: { demo: "L3-02", attacks: ["L3-01", "L3-07"], clues: ["만동묘와 서원의 철폐", "임금의 아버지"] },
+  L3b: { demo: "L3-04", attacks: ["M-17"], clues: ["이만손", "만인소"] },
+  L3c: { demo: "M-09", attacks: ["L3-09"], clues: ["구식 군인", "별기군", "일본 공사관"] },
+  L4a: { demo: "L4-03", attacks: ["M-15", "L4-04"], clues: ["군국기무처", "노비제"] },
+  L4b: { demo: "L4-05", attacks: ["L4-06", "M-04"], clues: ["관민 공동회", "헌의 6조"] },
+  L4c: { demo: "L4-10", attacks: ["L4-09", "M-10"], clues: ["국채", "금연, 금주"] },
+  L5a: { demo: "L5-01", attacks: ["L5-02", "S27-14"], clues: ["태형", "헌병 경찰", "정식 재판 없이"] },
+  L5b: { demo: "L5-05", attacks: ["M-18"], clues: ["구미 위원부", "파리 위원부"] },
+  L5c: { demo: "L5-06", attacks: ["M-11"], clues: ["국가 총동원법", "강제 동원"] },
+  L6a: { demo: "L6-03", attacks: ["S27-11", "M-19"], clues: ["1940년 창설", "인도"] },
+  L6b: { demo: "L6-06", attacks: ["L6-20"], clues: ["백정"] },
+  L6c: { demo: "L6-08", attacks: ["L6-09", "L6-07"], clues: ["한국통사", "정신"] },
+  L7a: { demo: "L7-21", attacks: ["L7-22", "L7-07"], clues: ["5월 10일", "최초의 보통 선거"] },
+  L7b: { demo: "L7-06", attacks: ["L7-04", "S27-17"], clues: ["이한열", "4·13 호헌 조치"] },
+  L7c: { demo: "L7-08", attacks: ["L7-09", "S27-18"], clues: ["평화 시장", "전태일", "근로 기준법"] }
+};
+
+/* 차시 → 묶음 순서. 층 하나 차시는 그 층 묶음 전부(공격 2), 두 층 차시는 core 묶음만(공격 1).
+ * 복습 차시(review)는 층 묶음 전부를 REVIEW 문항으로(두 층이면 공격 1, 층 하나면 2). */
 function bundlesForSession(s) {
   if (!s || s.mockOnly) return [];
   const two = s.parts.length > 1 || s.short;
   const out = [];
   s.parts.forEach(pt => {
+    if (s.review) {
+      BUNDLES.filter(b => b.layer === pt.layer).forEach(b => { const r = REVIEW[b.id]; out.push({ ...b, demo: r.demo, clues: r.clues, attacks: r.attacks.slice(0, two ? 1 : 2) }); });
+      return;
+    }
     BUNDLES.filter(b => b.layer === pt.layer && (!two || b.core)).forEach(b => out.push({ ...b, attacks: b.attacks.slice(0, two ? 1 : 2) }));
   });
   return out;
@@ -121,7 +153,8 @@ function prevSessionsOf(s) {
   const i = LAYERS.findIndex(l => l.id === s.parts[0].layer);
   if (i <= 0) return [];
   const prev = LAYERS[i - 1].id;
-  const has = x => !x.mockOnly && x.id !== s.id && x.parts.some(p => p.layer === prev);
+  // 복습 차시는 ⓑ5 뒤에 하므로 ⓑ·유연 차시의 «지난 시간» 후보에서 뺀다(2026-12-02)
+  const has = x => !x.mockOnly && x.id !== s.id && (s.review || !x.review) && x.parts.some(p => p.layer === prev);
   return SESSIONS.filter(x => has(x) && x.group === s.group).concat(SESSIONS.filter(x => has(x) && x.group !== s.group));
 }
 
