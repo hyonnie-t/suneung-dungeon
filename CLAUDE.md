@@ -98,3 +98,5 @@
 ## 막히는 곳
 - 교사 화면을 로컬에서 볼 때 토큰이 없음 → 미리보기 서버로 연 뒤 javascript로 `T.roster`·`T.rows`에 가짜 명단·제출을 넣고 `renderTeacher()` (2026-12-02)
 - OneDrive 안이라 `git worktree remove`가 `.git/worktrees/<이름>` 지우기에서 Permission denied → 작업 폴더는 지워지니 그대로 두고, 찌꺼기는 OneDrive 동기화가 멈췄을 때 `git worktree prune` (2026-12-02)
+- OneDrive 레포에서 `git worktree add`가 «mmap failed: Invalid argument»(로컬 main도 원격보다 30개 뒤짐) → `C:\Users\<사용자>\wt\`에 GitHub에서 새로 clone해 브랜치 작업 (2026-12-02)
+- 전투 장면은 교사 토큰 없이 `tests/battle-demo.html`(http-server로 레포를 띄워 열기)에서 가짜 분포로 돌려 본다 (2026-12-02)
