@@ -40,6 +40,11 @@ const SESSIONS = [
   { id: "b3", gameId: "b3", group: "common", title: "ⓑ3 개항·개화 + 동학·국권 피탈", desc: "두 층 · 묶음 4개", parts: [{ layer: "L3" }, { layer: "L4" }] },
   { id: "b4", gameId: "b4", group: "common", title: "ⓑ4 일제 통치·3·1 + 무장 투쟁·사회 운동", desc: "두 층 · 묶음 4개", parts: [{ layer: "L5" }, { layer: "L6" }] },
   { id: "b5", gameId: "b5", group: "common", title: "ⓑ5 현대 + 통합 모의고사", desc: "현대 묶음 2개 → 개인 모의고사 15문항(20분, 올해 2027학년도 수능 8 + 예전 기출 7)", parts: [{ layer: "L7" }], short: true, mockCount: 15 },
+  // 복습 차시(2026-12-02): ⓑ5 뒤 남는 시간에 시간 순서대로. ⓑ에 안 나온 문제만(plan.js REVIEW)
+  { id: "r1", gameId: "복습1", group: "review", review: true, title: "복1 조선 후기 정치 + 사회 변화", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L1" }, { layer: "L2" }] },
+  { id: "r2", gameId: "복습2", group: "review", review: true, title: "복2 개항·개화 + 동학·국권 피탈", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L3" }, { layer: "L4" }] },
+  { id: "r3", gameId: "복습3", group: "review", review: true, title: "복3 일제 통치 + 독립운동·사회 운동", desc: "복습 · ⓑ에 안 나온 문제 · 두 층 묶음 6개", parts: [{ layer: "L5" }, { layer: "L6" }] },
+  { id: "r4", gameId: "복습4", group: "review", review: true, title: "복4 현대", desc: "복습 · ⓑ에 안 나온 문제 · 묶음 3개", parts: [{ layer: "L7" }] },
   { id: "L1", gameId: "L1", group: "split", title: "L1 조선 후기의 정치 변동", desc: "층 하나 · 묶음 3개", parts: [{ layer: "L1" }] },
   { id: "L2", gameId: "L2", group: "split", title: "L2 농민 봉기·실학·서민 문화", desc: "층 하나 · 묶음 3개", parts: [{ layer: "L2" }] },
   { id: "L3", gameId: "L3", group: "split", title: "L3 개항·개화", desc: "유연 +1 · 묶음 3개", parts: [{ layer: "L3" }] },

@@ -134,9 +134,11 @@ const GLOSS_EXCEPT = {
 /* ───────── 입구 ───────── */
 function renderGate() {
   const common = SESSIONS.filter(s => s.group === "common");
-  const split = SESSIONS.filter(s => s.group !== "common");
+  const review = SESSIONS.filter(s => s.group === "review");
+  const split = SESSIONS.filter(s => s.group === "split");
   const btn = s => `<button type="button" class="pick ${S.session && S.session.id === s.id ? "on" : ""}" data-s="${s.id}"><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></button>`;
   $("sessionPick").innerHTML = common.map(btn).join("");
+  $("sessionPickReview").innerHTML = review.map(btn).join("");
   $("sessionPickSplit").innerHTML = split.map(btn).join("");
   document.querySelectorAll(".pick").forEach(b => b.addEventListener("click", () => { S.session = sessionById(b.dataset.s); renderGate(); }));
   $("startBtn").textContent = S.session && S.session.mockOnly ? "모의고사 시작" : "던전 입장";
@@ -1332,8 +1334,10 @@ function renderPoints() {
     const key = gb + ":" + s.id;
     const absent = (absentAll[key] || "").split(/[,\s]+/).filter(Boolean).map(n => gb + n.padStart(2, "0"));
     const atk = stepsOf(s).filter(x => x.kind === "attack").length;
-    const res = Logic.sessionHouses(roster, subs, absent, s.group === "common" ? prevRate : null, atk);
-    if (s.group === "common") { prevRate = {}; Object.values(res.houses).forEach(x => { prevRate[x.house] = x.tried ? x.rate : undefined; }); }
+    // 성장 +5: 공통 ⓑ와 복습 차시는 한 줄로 이어 비교(복1은 ⓑ5와), 유연 L은 따로(2026-12-02)
+    const chain = s.group === "common" || s.group === "review";
+    const res = Logic.sessionHouses(roster, subs, absent, chain ? prevRate : null, atk);
+    if (chain) { prevRate = {}; Object.values(res.houses).forEach(x => { prevRate[x.house] = x.tried ? x.rate : undefined; }); }
     Object.values(res.houses).forEach(x => { cum[x.house] = (cum[x.house] || 0) + x.total; });
     blocks.push({ s, res, key, absent: absentAll[key] || "", subs, absentIds: absent });
   });

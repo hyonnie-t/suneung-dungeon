@@ -118,6 +118,39 @@ test("학생 화면 문자열에 검증 라벨·정답 힌트 예시 없음", ()
   for (const w of ["검수", "원문 대조", "대조 전", "미확인", "[2차]", "(2차)", "확인 전"]) assert.ok(!src.includes(w), "라벨 " + w);
   const ph = [...src.matchAll(/placeholder="([^"]*)"/g)].map(m => m[1]).join(" ");
   for (const b of G.BUNDLES) for (const c of b.clues) assert.ok(!ph.includes(c), "placeholder에 단서 " + c);
+  for (const s of G.SESSIONS.filter(x => x.review)) for (const b of G.bundlesForSession(s)) for (const c of b.clues) assert.ok(!ph.includes(c), "placeholder에 복습 단서 " + c);
+});
+
+// 복습 차시(2026-12-02): ⓑ1~ⓑ5 시범·공격, ⓑ5 모의고사 15문항과 한 문항도 안 겹친다. 단서는 시범 자료에 그대로.
+test("복습 차시: ⓑ·ⓑ5 모의고사와 안 겹침, 시간 순서, 묶음 전부", () => {
+  const qids = s => Logic.steps(G.bundlesForSession(s)).map(x => x.qid);
+  const common = new Set(G.SESSIONS.filter(s => s.group === "common").flatMap(qids));
+  // app.js의 mockQuestions를 그대로 떼어 와 ⓑ5 모의고사(15문항)를 만든다
+  const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const fn = app.match(/function mockQuestions\(n\) \{[\s\S]*?\n\}/)[0];
+  const mock15 = vm.runInContext("(" + fn.replace("function mockQuestions", "function") + ")(15)", ctx);
+  assert.equal(mock15.length, 15);
+  const rev = G.SESSIONS.filter(s => s.review);
+  assert.equal(rev.map(s => s.parts.map(p => p.layer).join("+")).join(" "), "L1+L2 L3+L4 L5+L6 L7", "시간 순서");
+  const seen = new Set();
+  for (const s of rev) {
+    const bs = G.bundlesForSession(s);
+    assert.equal(bs.length, s.parts.length * 3, s.id + " 층 묶음 전부");
+    for (const b of bs) {
+      assert.equal(b.attacks.length, s.parts.length > 1 ? 1 : 2, s.id + " " + b.id + " 공격 수");
+      for (const id of [b.demo, ...b.attacks]) {
+        const q = G.QUESTIONS.find(x => x.id === id);
+        assert.ok(q, "없는 문항 " + id);
+        assert.equal(q.layer, b.layer, id + " 층");
+        assert.ok(!common.has(id), id + " ⓑ 차시에 이미 나옴");
+        assert.ok(!mock15.includes(id), id + " ⓑ5 모의고사에 나옴");
+        assert.ok(!seen.has(id), id + " 복습 차시끼리 겹침"); seen.add(id);
+      }
+      const box = G.QUESTIONS.find(x => x.id === b.demo).box.replace(/__/g, "");
+      assert.ok(b.clues.length >= 1, b.id + " 단서 없음");
+      for (const c of b.clues) assert.ok(box.includes(c), b.id + " 복습 단서 «" + c + "»가 자료에 없음");
+    }
+  }
 });
 
 test("지난 차시 후보: 앞 층을 다룬 차시, 같은 묶음 먼저", () => {
@@ -130,4 +163,6 @@ test("지난 차시 후보: 앞 층을 다룬 차시, 같은 묶음 먼저", () 
   assert.deepEqual(ids("b4"), ["b3", "L4"]);
   assert.deepEqual(ids("b5"), ["b4", "L6"]);
   assert.deepEqual(ids("L3"), ["L2", "b2"]);
+  assert.deepEqual(ids("r1"), []);
+  assert.deepEqual(ids("r2"), ["r1", "b2", "L2"]);
 });
