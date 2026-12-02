@@ -754,7 +754,7 @@ function renderTeacher() {
   show("sTeacher");
   document.querySelectorAll(".tab").forEach(b => {
     b.classList.toggle("on", b.dataset.tab === T.tab);
-    b.onclick = () => { T.tab = b.dataset.tab; T.assignOpen = false; renderTeacher(); }; // 탭을 옮기면 «교사용»(성적) 칸은 닫힌다
+    b.onclick = () => { T.tab = b.dataset.tab; T.assignOpen = false; T.ptsOpen = false; renderTeacher(); }; // 탭을 옮기면 «교사용»(성적)·개인 점수 칸은 닫힌다
   });
   $("tLive").hidden = T.tab !== "live"; $("tHouses").hidden = T.tab !== "houses"; $("tPoints").hidden = T.tab !== "points"; $("tBank").hidden = T.tab !== "bank";
   if (T.tab !== "live") stopPoll();
@@ -1285,7 +1285,7 @@ function renderPoints() {
     const res = Logic.sessionHouses(roster, subs, absent, s.group === "common" ? prevRate : null, atk);
     if (s.group === "common") { prevRate = {}; Object.values(res.houses).forEach(x => { prevRate[x.house] = x.tried ? x.rate : undefined; }); }
     Object.values(res.houses).forEach(x => { cum[x.house] = (cum[x.house] || 0) + x.total; });
-    blocks.push({ s, res, key, absent: absentAll[key] || "" });
+    blocks.push({ s, res, key, absent: absentAll[key] || "", subs, absentIds: absent });
   });
   const cumRank = HOUSES.map(h => ({ h, p: cum[h.name] || 0 })).sort((a, b) => b.p - a.p);
   v.innerHTML = `<div class="card"><div class="q-meta"><span><b>${Number(T.ban)}반</b> · 명단 ${roster.length}명</span><span><button class="btn" type="button" id="pReload">새로고침</button> <button class="btn" type="button" id="pCopy">표 복사</button> <button class="btn" type="button" id="pBan">반 바꾸기</button></span></div>
@@ -1297,7 +1297,9 @@ function renderPoints() {
       <table class="tbl"><thead><tr><th>기숙사</th><th>출석</th><th>제출</th><th>평균</th><th>순위</th><th>보스</th><th>전원</th><th>성장</th><th>합</th></tr></thead><tbody>
       ${HOUSES.map(h => { const x = b.res.houses[h.name]; if (!x) return ""; return `<tr><td>${h.icon} ${esc(h.name)}</td><td class="num">${x.n}</td><td class="num">${x.submitted}</td><td class="num">${x.avg ?? "-"}</td><td class="num">${x.rankPts}</td><td class="num">${x.bonus.boss}</td><td class="num">${x.bonus.full}</td><td class="num">${x.bonus.growth}</td><td class="num"><b>${x.total}</b></td></tr>`; }).join("")}
       </tbody></table></div>`).join("") || `<div class="card"><p>이 반의 2판 제출이 아직 없어.</p></div>`}
+    ${membersHTML(roster, blocks)}
     ${worstHTML(gb)}`;
+  if ($("mPts")) $("mPts").addEventListener("click", () => { T.ptsOpen = !T.ptsOpen; renderPoints(); });
   v.querySelectorAll(".absIn").forEach(inp => inp.addEventListener("change", () => { const all = store.get("sd2_absent") || {}; all[inp.dataset.key] = inp.value; store.set("sd2_absent", all); renderPoints(); }));
   $("pReload").addEventListener("click", () => { T.rows = null; loadPoints(); });
   $("pBan").addEventListener("click", () => { const b = prompt("반 번호", T.ban); if (b) { T.ban = b.trim(); renderPoints(); } });
@@ -1306,6 +1308,30 @@ function renderPoints() {
     blocks.forEach(b => { lines.push(b.s.title); HOUSES.forEach(h => { const x = b.res.houses[h.name]; if (x) lines.push([h.name, x.n, x.submitted, x.avg, x.rankPts, x.bonus.boss, x.bonus.full, x.bonus.growth, x.total].join("\t")); }); });
     navigator.clipboard.writeText(lines.join("\n")).then(() => toast("복사했어")).catch(() => toast("복사가 안 됐어"));
   });
+}
+/* 기숙사별 모둠원 현황(2026-12-02 효니 «성적 안 보여주고 모둠별 현황이나 모둠원 점수 볼 수 있는 방법»)
+ * 학기말 성적·상중하는 쓰지 않는다 — 던전 제출 점수(choicesJson.pts)만. 기본은 제출 ✓ / 안 냄 / 결석만 보여서 칠판에 떠도 되고,
+ * «개인 점수 보기»를 눌러야 차시별 점수·합이 나온다(탭을 옮기면 다시 닫힌다). 이름은 번호순(점수순으로 줄 세우지 않음). */
+function membersHTML(roster, blocks) {
+  if (!roster.length || !blocks.length) return "";
+  const open = !!T.ptsOpen;
+  const cell = (b, sid) => {
+    if (b.absentIds.includes(sid)) return `<span class="m-st abs">결석</span>`;
+    const x = b.subs[sid];
+    if (!x) return `<span class="m-st none">안 냄</span>`;
+    return open ? `<span class="m-st ok">${x.pts}</span>` : `<span class="m-st ok">✓</span>`;
+  };
+  const head = blocks.map(b => `<th>${esc(b.s.title.split(" ")[0])}</th>`).join("");
+  return `<div class="card ${open ? "teacher-only" : ""}"><div class="q-meta"><h3 class="h2">기숙사별 모둠원 현황</h3>
+      <button class="btn ${open ? "primary" : "ghost"}" type="button" id="mPts" aria-pressed="${open}">${open ? "🙈 개인 점수 숨기기" : "👁 개인 점수 보기"}</button></div>
+    <p class="hint">${open ? "교사 전용 — 개인 점수(던전 제출 점수)가 보여. 칠판에 띄우지 말 것." : "제출했으면 ✓, 안 냈으면 «안 냄». 학기말 성적은 여기 안 나와."}</p>
+    <div class="roster-grid">${HOUSES.map(h => {
+      const ms = roster.filter(r => r.house === h.name).sort((a, b) => a.studentId < b.studentId ? -1 : 1);
+      return `<div class="roster-col m-col" style="--hcolor:${h.color}"><b>${h.icon} ${esc(h.name)} · ${ms.length}명</b>
+        <table class="m-tbl"><thead><tr><th>이름</th>${head}${open ? "<th>합</th>" : ""}</tr></thead><tbody>
+        ${ms.map(r => { const sid = String(r.studentId); const sum = blocks.reduce((t, b) => t + (b.subs[sid] && !b.absentIds.includes(sid) ? b.subs[sid].pts : 0), 0);
+          return `<tr><td>${Number(sid.slice(3))} ${esc(r.name)}</td>${blocks.map(b => `<td>${cell(b, sid)}</td>`).join("")}${open ? `<td><b>${sum}</b></td>` : ""}</tr>`; }).join("")}
+        </tbody></table></div>`; }).join("")}</div></div>`;
 }
 function worstHTML(gb) {
   const byQ = {}, last = {};
