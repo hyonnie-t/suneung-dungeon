@@ -415,7 +415,7 @@ function renderPlay() {
       : ok ? "어떤 단서를 보고 맞혔는지 한 줄로(친구에게 설명하듯)"
       : "왜 정답이 " + CIRCLE[q.ans - 1] + "인지 한 줄로" + (wrongAtk ? ` — ${Logic.NOTE_MIN}자 이상이면 +1점` : "");
     // 공격 문제는 풀 때 보기를 섞었다 → 결과는 원래 순서(칠판 «정답 ③»과 같은 번호)로 돌려 보여 준다
-    v.innerHTML = (!isDemo && myOrder(q).some((o, i) => o !== i) ? `<p class="hint order-back">↩ 보기가 칠판과 같은 순서로 돌아왔어. 네가 고른 보기에 표시가 있어.</p>` : "") +
+    v.innerHTML = (!isDemo && myOrder(q).some((o, i) => o !== i) ? `<p class="hint order-back">↩ 보기가 칠판과 같은 순서로 돌아왔어.${a ? " 네가 고른 보기에 표시가 있어." : ""}</p>` : "") +
       questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? cluesFor(S.session, st.bundle) : [] }) +
       (ok && !isDemo ? (() => { const bs = layerOf(st.layer).boss; return `<div class="mini-hit" aria-hidden="true">${pxImg(bs.px, bs.img, "")}<b class="bt-pop">−${Logic.damage({ ...a, kind: "attack" })}</b></div>`; })() : "") +
       `<div class="feedback ${ok ? "ok" : "bad"}"><b class="lead">${lead}</b>
@@ -708,7 +708,9 @@ function gradeMock(timeout) {
     <button class="btn-main" type="button" id="submitBtn">제출하고 복사하기</button>
     <p class="hint">보낼 때 결과가 복사돼.</p>
     ${PADLET_BOX}</div>
-    <div class="card rise"><h2 class="h2">틀린 문제 해설</h2>${m.results.filter(r => !r.ok).map(r => { const q = qById(r.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p><p class="ex">내 답 ${r.pick ? esc(q.ch[r.pick - 1]) : "(안 함)"} · 정답 ${esc(q.ch[q.ans - 1])}<br>${esc(q.exp)}</p><p class="src">출처: ${esc(q.src)}</p></div>`; }).join("") || "<p>전부 맞혔어!</p>"}</div>`;
+    <div class="card rise"><h2 class="h2">틀린 문제 해설</h2>${m.results.filter(r => !r.ok).map(r => { const q = qById(r.id); return `<div class="wrong-item"><p class="st">${esc(q.q)}</p>
+      <p class="ex">${q.ch.map((c, i) => `${i + 1 === q.ans ? "<b>" : ""}${CIRCLE[i]} ${esc(c)}${i + 1 === q.ans ? " ✔</b>" : i + 1 === r.pick ? " ← 내 답" : ""}`).join("<br>")}</p>
+      <p class="ex">내 답 ${r.pick ? CIRCLE[r.pick - 1] : "(안 함)"} · 정답 ${CIRCLE[q.ans - 1]}<br>${esc(q.exp)}</p><p class="src">출처: ${esc(q.src)}</p></div>`; }).join("") || "<p>전부 맞혔어!</p>"}${m.results.some(r => !r.ok) ? `<p class="hint">↩ 해설은 원래 보기 순서(①~⑤) 기준이야. 풀 때는 순서가 섞여 있었어.</p>` : ""}</div>`;
   $("copyBtn").addEventListener("click", copyOut);
   syncPadlet();
   $("submitBtn").addEventListener("click", async () => {
