@@ -314,6 +314,13 @@ details.card summary{cursor:pointer;font-family:var(--sans)}
 .abs-chip{min-height:40px;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:15px var(--sans);cursor:pointer;text-align:left}
 .abs-chip.on{background:var(--bad-wash);border-color:var(--bad);color:var(--bad);text-decoration:line-through;font-weight:700}
 .teacher-only{border:2px dashed var(--bad)}
+/* 기숙사별 모둠원 현황(2026-12-02) — 칸이 좁아도 표가 넘치지 않게 가로 스크롤 */
+.m-col{overflow-x:auto}
+.m-tbl{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.m-tbl th,.m-tbl td{padding:4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.m-tbl th:first-child,.m-tbl td:first-child{text-align:left}
+.m-st{display:inline-block;min-width:32px;padding:0 4px;border-radius:6px;font-weight:700}
+.m-st.ok{color:var(--ok)}.m-st.none{color:var(--bad);background:var(--bad-wash)}.m-st.abs{color:var(--muted)}
 /* 기숙사 발표(칠판 전체 화면) */
 .draw-ov{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;gap:16px;padding:24px;background:var(--stone-deep);color:var(--paper);overflow:auto;font-family:var(--sans)}
 .draw-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:1.6rem}
