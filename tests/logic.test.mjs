@@ -113,6 +113,13 @@ test("성향 테스트: 문항 4개·보기 4개, 기숙사 페르소나 있음"
   for (const h of G.HOUSES) assert.ok(h.persona && h.persona.type && h.persona.desc, h.name);
 });
 
+// 열쇠 글자는 SESSIONS 순서로 정해진다 — 새 차시는 맨 뒤에 붙여 앞 차시 열쇠가 안 바뀌게(2026-12-02)
+test("차시 순서: 기존 차시 자리 그대로, 복습은 맨 뒤", () => {
+  assert.equal(G.SESSIONS.map(s => s.id).join(" "), "b1 b2 b3 b4 b5 L1 L2 L3 L4 L5 L6 L7 mock r1 r2 r3 r4");
+  // 분포(dungeonPick)는 백엔드가 영문·숫자 session만 받는다(82_dungeon.gs)
+  for (const s of G.SESSIONS.filter(x => !x.mockOnly)) assert.match(s.gameId, /^[A-Za-z0-9_-]{1,20}$/, s.id);
+});
+
 test("학생 화면 문자열에 검증 라벨·정답 힌트 예시 없음", () => {
   const src = ["index.html", "app.js", "data.js", "plan.js"].map(f => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8")).join("\n");
   for (const w of ["검수", "원문 대조", "대조 전", "미확인", "[2차]", "(2차)", "확인 전"]) assert.ok(!src.includes(w), "라벨 " + w);

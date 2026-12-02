@@ -28,6 +28,8 @@ const skip = () => S.preview;
 const qById = id => QUESTIONS.find(q => q.id === id);
 const layerOf = id => LAYERS.find(l => l.id === id);
 const bundleOf = id => BUNDLES.find(b => b.id === id);
+// 형광펜 단서: 복습 차시는 복습 시범 문제의 단서(plan.js REVIEW), 아니면 묶음 단서(2026-12-02)
+const cluesFor = (s, id) => (s && s.review && REVIEW[id] ? REVIEW[id].clues : (bundleOf(id) || {}).clues || []);
 const houseByName = n => HOUSES.find(h => h.name === n);
 const fmtSec = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const store = {
@@ -406,7 +408,7 @@ function renderPlay() {
     const notePrompt = !a ? "정답이 " + CIRCLE[q.ans - 1] + "인 근거를 자료에서 찾아 한 줄로"
       : ok ? "어떤 단서를 보고 맞혔는지 한 줄로(친구에게 설명하듯)"
       : "왜 정답이 " + CIRCLE[q.ans - 1] + "인지 한 줄로" + (wrongAtk ? ` — ${Logic.NOTE_MIN}자 이상이면 +1점` : "");
-    v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? b.clues : [] }) +
+    v.innerHTML = questionHTML(q, S.run.cur + 1, S.steps.length, { kind: st.kind, clues: isDemo && clueOn ? cluesFor(S.session, st.bundle) : [] }) +
       (ok && !isDemo ? (() => { const bs = layerOf(st.layer).boss; return `<div class="mini-hit" aria-hidden="true">${pxImg(bs.px, bs.img, "")}<b class="bt-pop">−${Logic.damage({ ...a, kind: "attack" })}</b></div>`; })() : "") +
       `<div class="feedback ${ok ? "ok" : "bad"}"><b class="lead">${lead}</b>
         <span class="pts-chip">${pts > 0 ? "+" : ""}${pts}점</span><br>${ok ? "" : "<b>왜?</b> "}${esc(q.exp)}${!isDemo && (!ok || clueOn) ? `<p class="clue-line"><b>🔑 핵심 단서</b> ${esc(b.card.trap)}</p>` : ""}</div>` +
@@ -817,7 +819,7 @@ function renderLive() {
   } else {
     const q = qById(st.qid), b = bundleOf(st.bundle);
     body.innerHTML = (L.reveal && st.kind === "attack" ? battleHTML(s, steps, st) : "") +
-      `<div class="live-grid ${L.card && st.kind === "demo" ? "with-card" : ""}"><div>${questionHTML(q, L.k + 1, steps.length, { kind: st.kind, big: true, clues: L.clue ? b.clues : [] })}</div>
+      `<div class="live-grid ${L.card && st.kind === "demo" ? "with-card" : ""}"><div>${questionHTML(q, L.k + 1, steps.length, { kind: st.kind, big: true, clues: L.clue ? cluesFor(s, st.bundle) : [] })}</div>
       ${L.card && st.kind === "demo" ? `<div>${conceptCardHTML(b, true)}</div>` : ""}</div>
       ${L.reveal ? studyHTML(q, b, st) : ""}
       ${L.dist || L.reveal ? `<div class="card dist" id="distBox">${distHTML(q, L.snaps[st.qid] || [], L.reveal)}</div>` : ""}
@@ -1422,13 +1424,15 @@ function renderBank() {
   const v = $("tBank");
   const used = new Set();
   BUNDLES.forEach(b => [b.demo, ...b.attacks].forEach(id => used.add(id)));
+  Object.values(REVIEW).forEach(r => [r.demo, ...r.attacks].forEach(id => used.add(id)));
   const row = (q, role) => `<tr><td>${q.id}</td><td>${esc(role)}</td><td>${esc(q.type)}</td><td>${esc(q.q)}</td><td>${CIRCLE[q.ans - 1]} ${esc(q.ch[q.ans - 1])}</td><td>${esc(q.src)}</td></tr>`;
   v.innerHTML = `<p class="hint" style="color:var(--paper)">정답 포함 — 학생에게 보이지 말 것.</p>` + LAYERS.map(L => {
     const bs = BUNDLES.filter(b => b.layer === L.id);
     const rest = QUESTIONS.filter(q => q.layer === L.id && !q.mock && !used.has(q.id));
     return `<div class="card layer-${L.id}"><h2 class="h2">${esc(L.name)}</h2>
-      ${bs.map(b => `<h3 class="bank-b">${esc(b.title)} ${b.core ? "<span class='tag'>통합 차시에도</span>" : ""}</h3><p class="src">단서: ${b.clues.map(esc).join(" · ")}</p>
-        <table class="tbl"><tbody>${row(qById(b.demo), "시범")}${b.attacks.map((id, i) => row(qById(id), "공격" + (i + 1))).join("")}</tbody></table>`).join("")}
+      ${bs.map(b => { const r = REVIEW[b.id]; return `<h3 class="bank-b">${esc(b.title)} ${b.core ? "<span class='tag'>통합 차시에도</span>" : ""}</h3><p class="src">단서: ${b.clues.map(esc).join(" · ")}</p>
+        <table class="tbl"><tbody>${row(qById(b.demo), "시범")}${b.attacks.map((id, i) => row(qById(id), "공격" + (i + 1))).join("")}</tbody></table>` +
+        (r ? `<p class="src">복습 차시 단서: ${r.clues.map(esc).join(" · ")}</p><table class="tbl"><tbody>${row(qById(r.demo), "복습 시범")}${r.attacks.map((id, i) => row(qById(id), "복습 공격" + (i + 1))).join("")}</tbody></table>` : ""); }).join("")}
       ${rest.length ? `<h3 class="bank-b">묶음 밖(예비)</h3><table class="tbl"><tbody>${rest.map(q => row(q, "예비")).join("")}</tbody></table>` : ""}</div>`;
   }).join("") + (() => {
     // 모의고사에 실제로 나오는 문항을 먼저(15문항·20문항 표시), 안 나오는 것은 «모의 예비»로 뒤에
