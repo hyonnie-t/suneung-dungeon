@@ -874,6 +874,18 @@ function beep(freq, dur, when) {
     o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.05);
   } catch (e) { /* 소리 못 내는 기기 */ }
 }
+// 쿵 울림(전투 장면 타격·등장): 잡음을 낮은 음만 남기고 짧게. 세기 0~1
+function rumble(power, when) {
+  if (!soundOn()) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const len = Math.round(AC.sampleRate * (0.15 + power * 0.35)), buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(), t0 = AC.currentTime + (when || 0);
+    src.buffer = buf; lp.type = "lowpass"; lp.frequency.value = 180 + power * 400; g.gain.value = 0.25 + power * 0.45;
+    src.connect(lp); lp.connect(g); g.connect(AC.destination); src.start(t0);
+  } catch (e) { /* 소리 못 내는 기기 */ }
+}
 // 브라우저는 클릭 전에는 소리를 막아서, 교사 화면 첫 클릭 때 소리 장치를 깨운다
 document.addEventListener("pointerdown", () => { if (!AC && soundOn() && !$("sTeacher").hidden) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }, { once: false, passive: true });
 function liveTick() {
@@ -1112,12 +1124,16 @@ function battleHTML(s, steps, st) {
   const msg = !teacherToken() ? "토큰 없이 시작해서 피해를 셀 수 없어."
     : !b.hp ? "이 층 첫 공격의 제출 인원이 없어 보스 HP를 정하지 못했어."
     : play ? "공격 준비…" : battleMsg(boss, h, before, mid, after);
-  return `<div class="card battle ${play ? "playing" : ""}" id="battle" data-before="${before}" data-mid="${mid}" data-after="${after}" data-hp="${b.hp}">
+  // 2026-12-02 레이드 연출: 무대 위 띠(BOSS RAID·CRITICAL·RAID CLEAR)·연타 숫자·HP 잔상 막대·위아래 검은 띠. 효과 입자는 fx.js 캔버스
+  return `<div class="card battle ${play ? "playing" : ""} ${dead ? "cleared" : ""}" id="battle" data-before="${before}" data-mid="${mid}" data-after="${after}" data-hp="${b.hp}">
+    <i class="bt-bar top" aria-hidden="true"></i><i class="bt-bar bot" aria-hidden="true"></i>
+    <div class="bt-banner" id="btBanner" aria-hidden="true"></div>
+    <div class="bt-combo" id="btCombo" aria-hidden="true"></div>
     <div class="bt-stage">
-      <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
-      <div class="bt-boss ${dead ? "dead" : ""}" id="btBoss">${pxImg(boss.px, boss.img, boss.name)}</div>
+      <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color};--glow:${window.FX ? FX.glow(x.name, x.color) : x.color}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
+      <div class="bt-boss ${dead ? "dead" : ""}" id="btBoss"><i class="bt-aura" aria-hidden="true"></i>${pxImg(boss.px, boss.img, boss.name)}</div>
     </div>
-    <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-hptrack"><i id="btFill" style="width:${pct(shown)}%"></i></div><b class="bt-hpnum" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
+    <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-hptrack"><div class="bt-hpin"><i class="bt-ghost" id="btGhost" style="width:${pct(shown)}%"></i><i class="bt-fill" id="btFill" style="width:${pct(shown)}%"></i></div></div><b class="bt-hpnum" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
     <p class="bt-msg" id="btMsg">${esc(msg)}</p>
   </div>`;
 }
@@ -1128,68 +1144,120 @@ function battleMsg(boss, h, before, mid, after) {
   const atk = h.total ? `이번 공격 피해 ${h.total}${h.crit ? ` (🔥 크리티컬 ${h.crit})` : ""}` : "이번 공격은 빗나갔어…";
   return heal > 0 ? `${atk} · 💢 보스 반격! 확신 오답 ${h.heal}명 → HP +${heal}` : atk;
 }
-/* 2026-12-02 효니 «타격 애니메이션 좀 더»: 기숙사마다 돌진 → 베기 자국·불꽃 조각·하얀 번쩍·무대 흔들림·피해 숫자(클수록 크게)
- * → (확신 오답이 있으면) 보스 반격: 보스가 앞으로 덮치고 기숙사가 붉게 흔들림, HP가 초록으로 차오름 → 처치면 폭발·큰 글씨 */
+/* 2026-12-02 효니 «보스 레이드 애니메이션 더 멋드러지게»(앞 판 «타격 애니메이션 좀 더»를 다시 짬)
+ * ① 등장: 위아래 검은 띠 + «⚠ BOSS RAID ⚠» 띠가 지나가고 보스가 포효
+ * ② 기숙사마다: 기운을 모아 → 기숙사 색 기운탄이 날아가 → 맞는 순간 잠깐 멈춤(히트 스톱)·충격파·불꽃·피해 숫자·연타 수
+ *    큰 타격은 무대가 당겨지고 «CRITICAL!», 빗나가면 기운탄이 보스 위로 샌다
+ * ③ 확신 오답이 있으면 보스 반격: 화면 가장자리가 붉어지고 붉은 조각이 기숙사로, HP는 초록으로 차오름
+ * ④ 처치: 느린 화면 → 보스가 깜빡이다 픽셀로 부서짐 → «RAID CLEAR!»·꽃가루·팡파르
+ * HP 막대는 붉은 칸이 먼저 줄고 하얀 잔상이 뒤따른다. 점수·HP 숫자 계산은 그대로(data-before/mid/after). */
 function runBattle(st) {
   const L = T.live, el = $("battle");
-  if (!el || !el.classList.contains("playing")) return;
+  if (!el) return;
+  // 끝난 장면도 불티는 잠깐 떠다니게(20초 뒤 끔 — 칠판 PC가 계속 그리지 않게)
+  if (!el.classList.contains("playing")) { if (!reducedMotion()) { const f = FX.make(el); setTimeout(f.stop, 20000); } return; }
   L.animQ = null; liveSave(); T.playing = st.qid;
   const hp = Number(el.dataset.hp), mid = Number(el.dataset.mid), after = Number(el.dataset.after), before = Number(el.dataset.before);
-  let cur = before;
+  // 앞 문제에서 이미 쓰러진 보스(0 → 0)면 등장·공격 장면 없이 끝 상태만
+  if (before === 0) { T.playing = null; el.classList.remove("playing"); const m = $("btMsg"); if (m) m.textContent = battleMsg(layerOf(st.layer).boss, L.hit[st.qid], 0, 0, 0); el.querySelectorAll(".bt-hero").forEach(x => x.classList.add("done")); renderLiveBars(); return; }
+  let cur = before, combo = 0, sum = 0;
   const h = L.hit[st.qid], boss = layerOf(st.layer).boss;
   const heroes = [...el.querySelectorAll(".bt-hero")];
+  const fx = FX.make(el);
   const alive = () => document.body.contains(el);
-  const setHp = (n, heal) => { const f = $("btFill"), num = $("btNum"); if (f) { f.style.width = (hp ? Math.round(n / hp * 100) : 100) + "%"; f.classList.toggle("heal", !!heal); } if (num) num.textContent = n + "/" + hp; };
-  const shake = (cls, ms) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); };
-  const pop = (txt, cls, color) => { const bossEl = $("btBoss"); if (!bossEl) return; const p = document.createElement("b"); p.className = "bt-pop " + (cls || ""); if (color) p.style.setProperty("--hcolor", color); p.textContent = txt; bossEl.appendChild(p); setTimeout(() => p.remove(), 1300); };
-  const sparks = (color, n) => { const bossEl = $("btBoss"); if (!bossEl) return; for (let i = 0; i < n; i++) { const sp = document.createElement("i"); sp.className = "bt-spark"; const a = Math.PI * 2 * i / n + Math.random() * 0.5, r = 60 + Math.random() * 60; sp.style.setProperty("--dx", Math.round(Math.cos(a) * r) + "px"); sp.style.setProperty("--dy", Math.round(Math.sin(a) * r) + "px"); if (color) sp.style.setProperty("--hcolor", color); bossEl.appendChild(sp); setTimeout(() => sp.remove(), 700); } };
-  const msg = t => { const m = $("btMsg"); if (m) { m.textContent = t; m.classList.remove("bump"); void m.offsetWidth; m.classList.add("bump"); } };
-  let t = 300;
-  setTimeout(() => { if (alive()) msg("⚔️ 공격!"); }, t);
-  t += 400;
+  const bossEl = () => $("btBoss"), bossImg = () => { const b = bossEl(); return b && b.querySelector("img"); };
+  const at = (ms, fn) => setTimeout(() => { if (alive()) fn(); }, ms);
+  const setHp = (n, heal) => {
+    const f = $("btFill"), g = $("btGhost"), num = $("btNum"), w = (hp ? Math.round(n / hp * 100) : 100) + "%";
+    if (f) { f.style.width = w; f.classList.toggle("heal", !!heal); }
+    if (g) { if (heal) g.style.width = w; else setTimeout(() => { g.style.width = w; }, 420); } // 잔상은 조금 늦게 따라온다
+    if (num) { num.textContent = n + "/" + hp; num.classList.remove("tick"); void num.offsetWidth; num.classList.add("tick"); }
+  };
+  const once = (node, cls, ms) => { if (!node) return; node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); if (ms) setTimeout(() => node.classList.remove(cls), ms); };
+  const banner = (txt, cls, ms) => { const b = $("btBanner"); if (!b) return; b.className = "bt-banner " + (cls || ""); b.textContent = txt; void b.offsetWidth; b.classList.add("show"); if (ms) setTimeout(() => b.classList.remove("show"), ms); };
+  const pop = (txt, cls, color) => { const b = bossEl(); if (!b) return; const p = document.createElement("b"); p.className = "bt-pop " + (cls || ""); if (color) p.style.setProperty("--hcolor", color); p.style.setProperty("--px", Math.round(Math.random() * 60 - 30) + "px"); p.textContent = txt; b.appendChild(p); setTimeout(() => p.remove(), 1300); };
+  const msg = t => { const m = $("btMsg"); if (m) { m.textContent = t; once(m, "bump"); } };
+  const comboShow = () => { const c = $("btCombo"); if (!c) return; c.innerHTML = `<b>${combo}</b> HIT<small>총 −${sum}</small>`; once(c, "show"); };
+
+  // ① 등장
+  let t = 0;
+  at(80, () => { banner("⚠ BOSS RAID ⚠", "warn", 1100); once(bossEl(), "roar", 900); msg(`${boss.name} 등장!`); rumble(0.6); beep(98, 0.35); beep(82, 0.45, 0.2); });
+  t = 1250;
+  at(t, () => msg("⚔️ 공격!"));
+  t += 250;
+
+  // ② 기숙사 차례
   heroes.forEach(hero => {
-    const d = h.by[hero.dataset.h] || 0;
-    setTimeout(() => {
-      if (!document.body.contains(hero)) return;
-      hero.classList.add("done", d ? "atk" : "missed");
-      if (!d || cur === 0) return;
-      const bossEl = $("btBoss"); if (!bossEl) return;
-      const color = hero.style.getPropertyValue("--hcolor");
-      bossEl.classList.remove("hit"); void bossEl.offsetWidth; bossEl.classList.add("hit");
-      const slash = document.createElement("i"); slash.className = "bt-slash"; slash.style.setProperty("--hcolor", color); bossEl.appendChild(slash); setTimeout(() => slash.remove(), 500);
-      sparks(color, Math.min(14, 6 + d));
-      const big = d >= Math.max(4, hp * 0.05); // HP의 5%(최소 4) 넘게 한 번에 깎으면 큰 타격(크리티컬 글씨)
-      pop("−" + d, big ? "big" : "", color);
-      shake(big ? "quake-big" : "quake", 400);
-      cur = Math.max(mid, cur - d); setHp(cur); beep(big ? 260 : 330, 0.08); beep(big ? 160 : 220, 0.12, 0.06);
-    }, t);
-    t += d ? 900 : 300;
+    const name = hero.dataset.h, d = h.by[name] || 0;
+    const color = hero.style.getPropertyValue("--glow").trim() || "#ffd23f";
+    const big = d >= Math.max(4, hp * 0.05); // HP의 5%(최소 4) 넘게 한 번에 깎으면 큰 타격
+    at(t, () => {
+      hero.classList.add("done", "charge");
+      beep(d ? 440 : 300, 0.05); beep(d ? 660 : 260, 0.06, 0.05);
+      if (big && d && cur > 0) { el.classList.add("zoom"); banner("CRITICAL!", "crit", 700); }
+    });
+    at(t + 180, () => {
+      hero.classList.remove("charge"); hero.classList.add(d ? "atk" : "missed");
+      const target = bossImg(); if (!target) { el.classList.remove("zoom"); return; }
+      if (!d) { fx.bolt(hero, target, color, { miss: true, d: 0.4, size: 6 }); beep(200, 0.08, 0.15); return; }
+      // 앞 기숙사가 이미 HP를 0으로 만들었어도 맞힌 기숙사는 맞힌 것 — 빗나감 대신 «OVERKILL»(HP는 0 그대로)
+      if (cur === 0) { fx.bolt(hero, target, color, { d: 0.32, size: 10, done: (x, y) => { if (!alive()) return; fx.impact(x, y, color, 1); once(bossEl(), "hit", 450); once(el, "quake", 400); combo++; sum += d; comboShow(); pop("OVERKILL", "over", color); beep(520, 0.06); beep(780, 0.08, 0.05); } }); return; }
+      fx.bolt(hero, target, color, { d: big ? 0.26 : 0.32, size: big ? 16 : 10, done: (x, y) => {
+        if (!alive()) return;
+        const b = bossEl(), img = bossImg();
+        fx.impact(x, y, color, big ? 3 : d >= 2 ? 2 : 1);
+        fx.slowmo(0.12, big ? 170 : 90); // 히트 스톱: 맞는 순간 아주 잠깐 멈춘다
+        once(img, "stop", big ? 170 : 90); setTimeout(() => once(b, "hit", 450), big ? 170 : 90);
+        once(el, big ? "quake-big" : "quake", big ? 600 : 400);
+        if (big) once(el, "flash", 300);
+        combo++; sum += d; comboShow();
+        pop("−" + d, big ? "big" : "", color);
+        cur = Math.max(mid, cur - d); setHp(cur);
+        rumble(big ? 0.35 : 0.18); beep(big ? 220 : 330, 0.07); beep(big ? 130 : 200, 0.14, 0.05);
+        if (big) setTimeout(() => el.classList.remove("zoom"), 450);
+      } });
+    });
+    t += d ? (big ? 1150 : 950) : 520;
   });
-  // 보스 반격(확신 오답) — 쓰러졌으면 없다
+
+  // ③ 보스 반격(확신 오답) — 쓰러졌으면 없다
   if (after > mid) {
-    setTimeout(() => {
-      if (!alive()) return;
-      const bossEl = $("btBoss"); if (bossEl) { bossEl.classList.remove("counter"); void bossEl.offsetWidth; bossEl.classList.add("counter"); }
+    at(t, () => {
+      el.classList.add("danger"); banner("💢 COUNTER", "counter", 900);
+      once(bossEl(), "counter", 700);
       msg(`💢 보스 반격! 확신했는데 틀린 ${h.heal}명`);
-      el.querySelectorAll(".bt-hero").forEach(x => { x.classList.remove("hurt"); void x.offsetWidth; x.classList.add("hurt"); });
-      shake("quake", 400); beep(140, 0.2); beep(110, 0.25, 0.12);
-    }, t);
-    t += 700;
-    setTimeout(() => { if (!alive()) return; pop("+" + (after - mid), "heal"); setHp(after, true); beep(523, 0.08); beep(659, 0.1, 0.08); }, t);
-    t += 900;
+      const img = bossImg(); if (img) fx.counter(img, heroes);
+      setTimeout(() => heroes.forEach(x => once(x, "hurt", 500)), 260);
+      once(el, "quake", 400); rumble(0.4); beep(140, 0.2); beep(110, 0.25, 0.12);
+    });
+    t += 800;
+    at(t, () => { const b = bossEl(); if (b) fx.heal(b); pop("+" + (after - mid), "heal"); setHp(after, true); beep(523, 0.08); beep(659, 0.08, 0.08); beep(784, 0.1, 0.16); });
+    t += 1000;
+    at(t, () => el.classList.remove("danger"));
+  }
+
+  // ④ 마무리
+  const ko = hp && after === 0 && before > 0;
+  if (ko) {
+    at(t, () => { fx.slowmo(0.35, 900); once(bossImg(), "dying"); msg("…!"); beep(880, 0.06); beep(880, 0.06, 0.25); beep(880, 0.06, 0.5); });
+    t += 950;
   }
   setTimeout(() => {
     if (T.playing === st.qid) T.playing = null;
     if (!alive()) { renderLiveBars(); return; }
-    setHp(after); el.classList.remove("playing");
-    const bossEl = $("btBoss");
-    if (hp && after === 0 && before > 0) {
-      if (bossEl) bossEl.classList.add("dying");
-      sparks("#ffd23f", 18); setTimeout(() => sparks("#ff6b6b", 14), 250);
-      shake("quake-big", 700); el.classList.add("ko");
-      msg("처치! " + boss.defeat); [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.12, i * 0.12));
+    setHp(after); el.classList.remove("playing", "intro", "zoom", "danger");
+    const c = $("btCombo"); if (c) c.classList.remove("show");
+    if (ko) {
+      const img = bossImg();
+      if (img) { fx.shatter(img, HOUSES.map(x => FX.glow(x.name, x.color))); img.classList.remove("dying"); img.classList.add("gone"); }
+      once(el, "quake-big", 700); el.classList.add("ko", "cleared");
+      banner("RAID CLEAR!", "clear");
+      setTimeout(() => { if (alive()) fx.confetti(HOUSES.map(x => FX.glow(x.name, x.color)).concat(["#ffd23f", "#fff"])); }, 350);
+      rumble(0.9);
+      msg("처치! " + boss.defeat); [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, i > 3 ? 0.3 : 0.12, i * 0.13));
     } else msg(battleMsg(boss, h, before, mid, after));
     renderLiveBars();
+    setTimeout(fx.stop, ko ? 8000 : 4000); // 꽃가루·불티가 다 내려온 뒤 그리기 고리를 끈다
   }, t + 200);
 }
 // 정답 공개 뒤 칠판에서 같이 보는 칸: 정답·해설·핵심 단서
