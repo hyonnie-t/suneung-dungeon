@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- 전투 장면 시험판(2026-12-02): 교사 토큰·실제 제출 없이 가짜 분포로 runBattle을 돌려 본다. 배포 화면에서 링크하지 않는다. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전투 장면 시험</title>
+<base href="../">
+<link rel="stylesheet" href="style.css?v=demo">
+<style>body{background:#120f16;padding:16px}.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.ctl button{min-height:40px;padding:0 16px}</style>
+</head><body>
+<div class="ctl">
+  <button data-k="normal">보통 공격</button><button data-k="crit">크리티컬+반격</button><button data-k="ko">처치</button><button data-k="miss">다 빗나감</button>
+  <select id="layer"><option>L1</option><option>L2</option><option>L3</option><option>L4</option><option>L5</option><option>L6</option><option>L7</option></select>
+</div>
+<div id="tv"></div>
+<script src="data.js"></script><script src="questions.js"></script><script src="plan.js"></script><script src="logic.js"></script><script src="fx.js"></script>
+<script>
+// app.js 대신 runBattle·battleHTML이 쓰는 것만 흉내
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const layerOf = id => LAYERS.find(x => x.id === id);
+const T = { live: {}, playing: null };
+let AC = null;
+function soundOn() { return true; }
+function liveSave() {} function renderLiveBars() {} function teacherToken() { return "x"; }
+function reducedMotion() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function battleMsg(boss, h, before, mid, after) { return after === 0 ? "처치! " + boss.defeat : "이번 공격 피해 " + h.total + (after > mid ? " · 💢 반격 +" + (after - mid) : ""); }
+</script>
+<script id="pull"></script>
+<script>
+// app.js에서 pxImg·battleHTML·runBattle·beep·rumble 원문을 떼어 와서 쓴다(시험이 실제 코드와 어긋나지 않게)
+fetch("app.js?v=" + Date.now()).then(r => r.text()).then(src => {
+  const grab = name => { const i = src.indexOf("function " + name + "("); let d = 0, j = src.indexOf("{", i); for (let k = j; k < src.length; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && !--d) return src.slice(i, k + 1); } };
+  (0, eval)(["pxImg", "beep", "rumble", "runBattle"].map(grab).join("\n"));
+  const bh = grab("battleHTML").replace("bossState(s, steps, st.layer, st.qid)", "DEMO.b");
+  (0, eval)(bh);
+  document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => play(b.dataset.k));
+});
+const DEMO = {};
+function play(kind) {
+  const hp = 40, layer = $("layer").value;
+  const by = kind === "miss" ? {} : kind === "crit" ? { 청룡: 3, 백호: 9, 주작: 2, 현무: 4 } : kind === "ko" ? { 청룡: 4, 백호: 3, 주작: 5, 현무: 3 } : { 청룡: 3, 백호: 0, 주작: 2, 현무: 4 };
+  const total = Object.values(by).reduce((a, b) => a + b, 0), heal = kind === "crit" ? 3 : 0;
+  const before = kind === "ko" ? 14 : 36, mid = Math.max(0, before - total), after = mid === 0 ? 0 : mid + heal;
+  DEMO.b = { hp, left: after, dmg: hp - after, at: { before, mid, after } };
+  T.live = { hit: { q: { total, by, heal, crit: 1 } }, animQ: "q" };
+  $("tv").innerHTML = battleHTML({}, [], { qid: "q", layer, kind: "attack" });
+  runBattle({ qid: "q", layer });
+}
+</script>
+</body></html>
