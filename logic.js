@@ -47,8 +47,9 @@ const Logic = (() => {
     };
   }
   // 보스 HP = 공격 문항 수 × 참여 인원 × BOSS_RATE(올림, 최소 1). 수업 중엔 첫 공격 문제 공개 때 낸 인원, 결산은 결과를 낸 인원.
-  // 2026-12-02 0.7 → 0.9 + 확신 오답 반격: 반이 공격 문제를 70%쯤 맞혀야(확신 반쯤) 쓰러진다. 0.7일 땐 절반만 맞혀도 쓰러졌다.
-  const BOSS_RATE = 0.9;
+  // 2026-12-02 0.7 → 0.9 + 확신 오답 반격(0.7일 땐 절반만 맞혀도 쓰러졌다). 같은 날 5반 수업 뒤 0.8(효니 «HP 배수는 고치는 건 좋아»):
+  // 확신 반쯤이면 반이 공격 문제를 65%쯤 맞혀야 쓰러진다(0.9는 70%, 7반은 답을 주고받아 넘겼고 5반은 못 넘었다).
+  const BOSS_RATE = 0.8;
   function bossHp(attackCount, present) {
     return Math.max(1, Math.ceil(attackCount * Math.max(1, present) * BOSS_RATE));
   }
@@ -109,6 +110,19 @@ const Logic = (() => {
     return { houses: by, slain, totalDmg, totalHeal, hp: bossHp(attackCount, present), present };
   }
 
-  return { BET, DEMO_PTS, NOTE_MIN, RANK_PTS, BONUS, BOSS_RATE, steps, answerPts, damage, heal, personal, bossHp, hpTrack, rankPoints, sessionHouses };
+  /* 보기 순서 섞기(2026-12-02, 출처: 효니 말 «7반 애들은 서로 컨닝(답 주고받기)해서 금방 죽이던데», «보기 섞기는 안 그래도 필요»).
+   * 학생이 풀 때만 섞는다(공격 문제·모의고사). 저장·분포·채점은 원래 번호 그대로, 정답 공개 뒤 결과 화면은 원래 순서(칠판과 같음).
+   * seed(학번:문항)로 정해져 새로고침해도 같다. 보기가 전부 «(가)» 같은 구간 이름이면 순서 자체가 뜻이라 섞지 않는다.
+   * 돌려주는 값: 화면 i번째 칸에 둘 원래 보기 번호(0부터) 배열 */
+  function choiceOrder(seed, ch) {
+    const n = (ch || []).length, order = Array.from({ length: n }, (_, i) => i);
+    if (n < 2 || ch.every(c => /^\([가-하]\)$/.test(String(c).trim()))) return order;
+    let h = 2166136261; // FNV-1a → mulberry32
+    for (const c of String(seed)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); }
+    const rnd = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    return order;
+  }
+  return { BET, DEMO_PTS, NOTE_MIN, RANK_PTS, BONUS, BOSS_RATE, choiceOrder, steps, answerPts, damage, heal, personal, bossHp, hpTrack, rankPoints, sessionHouses };
 })();
 if (typeof module !== "undefined") module.exports = Logic;
