@@ -1126,7 +1126,7 @@ function battleHTML(s, steps, st) {
     <div class="bt-banner" id="btBanner" aria-hidden="true"></div>
     <div class="bt-combo" id="btCombo" aria-hidden="true"></div>
     <div class="bt-stage">
-      <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color};--glow:${FX.glow(x.name, x.color)}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
+      <div class="bt-heroes">${HOUSES.map(x => `<div class="bt-hero ${play ? "" : "done"}" data-h="${esc(x.name)}" style="--hcolor:${x.color};--glow:${window.FX ? FX.glow(x.name, x.color) : x.color}">${pxImg(x.px, x.img, x.name + " 기숙사")}<b class="bt-hd ${h.by[x.name] ? "" : "miss"}">${h.by[x.name] ? "−" + h.by[x.name] : "MISS"}</b><span>${esc(x.name)}</span></div>`).join("")}</div>
       <div class="bt-boss ${dead ? "dead" : ""}" id="btBoss"><i class="bt-aura" aria-hidden="true"></i>${pxImg(boss.px, boss.img, boss.name)}</div>
     </div>
     <div class="bt-hp"><span class="bt-name">${esc(boss.name)}</span><div class="bt-hptrack"><div class="bt-hpin"><i class="bt-ghost" id="btGhost" style="width:${pct(shown)}%"></i><i class="bt-fill" id="btFill" style="width:${pct(shown)}%"></i></div></div><b class="bt-hpnum" id="btNum">${b.hp ? shown + "/" + b.hp : "—"}</b></div>
@@ -1150,9 +1150,12 @@ function battleMsg(boss, h, before, mid, after) {
 function runBattle(st) {
   const L = T.live, el = $("battle");
   if (!el) return;
-  if (!el.classList.contains("playing")) { if (!reducedMotion()) FX.make(el); return; } // 끝난 장면도 불티는 떠다니게
+  // 끝난 장면도 불티는 잠깐 떠다니게(20초 뒤 끔 — 칠판 PC가 계속 그리지 않게)
+  if (!el.classList.contains("playing")) { if (!reducedMotion()) { const f = FX.make(el); setTimeout(f.stop, 20000); } return; }
   L.animQ = null; liveSave(); T.playing = st.qid;
   const hp = Number(el.dataset.hp), mid = Number(el.dataset.mid), after = Number(el.dataset.after), before = Number(el.dataset.before);
+  // 앞 문제에서 이미 쓰러진 보스(0 → 0)면 등장·공격 장면 없이 끝 상태만
+  if (before === 0) { T.playing = null; el.classList.remove("playing"); const m = $("btMsg"); if (m) m.textContent = battleMsg(layerOf(st.layer).boss, L.hit[st.qid], 0, 0, 0); el.querySelectorAll(".bt-hero").forEach(x => x.classList.add("done")); renderLiveBars(); return; }
   let cur = before, combo = 0, sum = 0;
   const h = L.hit[st.qid], boss = layerOf(st.layer).boss;
   const heroes = [...el.querySelectorAll(".bt-hero")];
@@ -1174,7 +1177,6 @@ function runBattle(st) {
 
   // ① 등장
   let t = 0;
-  el.classList.add("intro");
   at(80, () => { banner("⚠ BOSS RAID ⚠", "warn", 1100); once(bossEl(), "roar", 900); msg(`${boss.name} 등장!`); rumble(0.6); beep(98, 0.35); beep(82, 0.45, 0.2); });
   t = 1250;
   at(t, () => msg("⚔️ 공격!"));
@@ -1192,8 +1194,10 @@ function runBattle(st) {
     });
     at(t + 180, () => {
       hero.classList.remove("charge"); hero.classList.add(d ? "atk" : "missed");
-      const target = bossImg(); if (!target) return;
-      if (!d || cur === 0) { fx.bolt(hero, target, color, { miss: true, d: 0.4, size: 6 }); beep(200, 0.08, 0.15); return; }
+      const target = bossImg(); if (!target) { el.classList.remove("zoom"); return; }
+      if (!d) { fx.bolt(hero, target, color, { miss: true, d: 0.4, size: 6 }); beep(200, 0.08, 0.15); return; }
+      // 앞 기숙사가 이미 HP를 0으로 만들었어도 맞힌 기숙사는 맞힌 것 — 빗나감 대신 «OVERKILL»(HP는 0 그대로)
+      if (cur === 0) { fx.bolt(hero, target, color, { d: 0.32, size: 10, done: (x, y) => { if (!alive()) return; fx.impact(x, y, color, 1); once(bossEl(), "hit", 450); once(el, "quake", 400); combo++; sum += d; comboShow(); pop("OVERKILL", "over", color); beep(520, 0.06); beep(780, 0.08, 0.05); } }); return; }
       fx.bolt(hero, target, color, { d: big ? 0.26 : 0.32, size: big ? 16 : 10, done: (x, y) => {
         if (!alive()) return;
         const b = bossEl(), img = bossImg();
@@ -1249,6 +1253,7 @@ function runBattle(st) {
       msg("처치! " + boss.defeat); [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, i > 3 ? 0.3 : 0.12, i * 0.13));
     } else msg(battleMsg(boss, h, before, mid, after));
     renderLiveBars();
+    setTimeout(fx.stop, ko ? 8000 : 4000); // 꽃가루·불티가 다 내려온 뒤 그리기 고리를 끈다
   }, t + 200);
 }
 // 정답 공개 뒤 칠판에서 같이 보는 칸: 정답·해설·핵심 단서

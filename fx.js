@@ -9,11 +9,13 @@
   const glow = (name, fallback) => GLOW[name] || fallback || "#ffd23f";
 
   function make(el) {
+    if (el._fx) el._fx.stop(); // 같은 무대에 두 번 부르면 앞 것을 끄고 새로(캔버스·고리가 쌓이지 않게)
     const cv = document.createElement("canvas");
     cv.className = "bt-fx"; cv.setAttribute("aria-hidden", "true");
     el.appendChild(cv);
     const ctx = cv.getContext("2d");
-    let W = 0, H = 0, dpr = 1, raf = 0, last = 0, slow = 1, stopped = false;
+    let W = 0, H = 0, dpr = 1, raf = 0, last = 0, slow = 1, slowT = 0, stopped = false;
+    const later = (fn, ms) => setTimeout(() => { if (!stopped) fn(); }, ms);
     const parts = [], rings = [], bolts = [], embers = [];
 
     function fit() {
@@ -76,22 +78,27 @@
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.c; ctx.lineWidth = r.w * (1 - k) + 1;
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) ** 3), 0, Math.PI * 2); ctx.stroke();
       }
-      // 입자
+      // 입자: 빛(불꽃·기운)은 더해 그리고(lighter), 보스 조각·꽃가루(solid)는 제 색 그대로 위에 그린다(겹쳐도 하얗게 타지 않게)
+      const draw = p => {
+        ctx.globalAlpha = Math.max(0, 1 - (p.t / p.life) ** 2); ctx.fillStyle = p.c;
+        const s = Math.max(1, Math.round(p.s * (1 - p.t / p.life * 0.5)));
+        ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+      };
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.t += dt; if (p.t >= p.life) { parts.splice(i, 1); continue; }
         p.vx *= Math.pow(p.drag, dt * 10); p.vy = p.vy * Math.pow(p.drag, dt * 10) + p.g * dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
-        ctx.globalAlpha = 1 - (p.t / p.life) ** 2; ctx.fillStyle = p.c;
-        const s = Math.max(1, Math.round(p.s * (1 - p.t / p.life * 0.5)));
-        ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+        if (!p.solid) draw(p);
       }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      ctx.globalCompositeOperation = "source-over";
+      parts.forEach(p => { if (p.solid) draw(p); });
+      ctx.globalAlpha = 1;
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
-    function stop() { stopped = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); }
+    function stop() { stopped = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); cv.remove(); if (el._fx === api) el._fx = null; }
 
-    return {
+    const api = {
       glow,
       // 기숙사 → 보스로 기운탄. miss면 보스 위로 빗나간다
       bolt(fromNode, toNode, color, opt) {
@@ -102,7 +109,7 @@
         const d = opt.d || 0.32;
         bolts.push({ x0: a.x, y0: a.y, x1: tx, y1: ty, arc: opt.miss ? 10 : rnd(30, 70), t0: performance.now(), d, c: color, size: opt.size || 10, trail: [] });
         // 맞는 순간 처리는 타이머로(그림 프레임이 밀려도 점수·HP 순서가 꼬이지 않게)
-        if (opt.done) setTimeout(() => { if (!stopped) opt.done(tx, ty); }, d * 1000);
+        if (opt.done) later(() => opt.done(tx, ty), d * 1000);
         burst(a.x, a.y, color, 10, 160, { g: 0, life: 0.5, min: 2, max: 4 });
       },
       // 맞은 자리: 하얀 고리 + 색 고리 + 불꽃. power 1~3
@@ -117,7 +124,7 @@
       counter(fromNode, toNodes) {
         const a = center(fromNode, 0.5);
         ring(a.x, a.y, "#ff3b3b", 160, 0.5, 12);
-        toNodes.forEach(n => { const b = center(n); const dir = Math.atan2(b.y - a.y, b.x - a.x); burst(a.x, a.y, "#ff3b3b", 14, 620, { dir, spread: 0.18, g: 0, life: 0.6, min: 4, max: 8, white: 0.1 }); setTimeout(() => burst(b.x, b.y, "#ff3b3b", 10, 200, { white: 0.2 }), 260); });
+        toNodes.forEach(n => { const b = center(n); const dir = Math.atan2(b.y - a.y, b.x - a.x); burst(a.x, a.y, "#ff3b3b", 14, 620, { dir, spread: 0.18, g: 0, life: 0.6, min: 4, max: 8, white: 0.1 }); later(() => burst(b.x, b.y, "#ff3b3b", 10, 200, { white: 0.2 }), 260); });
       },
       // 회복: 초록 점이 보스 둘레에서 솟는다
       heal(node) {
@@ -140,24 +147,26 @@
             const i = (yy * N + xx) * 4; if (d[i + 3] < 100) continue;
             const px = a.x + (xx - N / 2) * k, py = a.y + (yy - N / 2) * k;
             const ang = Math.atan2(py - a.y, px - a.x) + rnd(-0.4, 0.4), v = rnd(60, 420);
-            parts.push({ x: px, y: py, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - rnd(80, 260), g: 600, life: rnd(1.0, 2.0), t: -rnd(0, 0.25), s: cell, c: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, drag: 0.94 });
+            parts.push({ x: px, y: py, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - rnd(80, 260), g: 600, life: rnd(1.0, 2.0), t: -rnd(0, 0.25), s: cell, c: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, drag: 0.94, solid: true });
             made++;
           }
         } catch (e) { made = 0; }
         ring(a.x, a.y, "#fff", Math.max(W, H) * 0.6, 0.7, 16);
         ring(a.x, a.y, "#ffd23f", Math.max(W, H) * 0.45, 0.9, 12);
         burst(a.x, a.y, "#ffd23f", made ? 40 : 90, 700, { white: 0.4, life: 1.4 });
-        (colors || []).forEach((col, i) => setTimeout(() => burst(a.x, a.y, col, 26, 560, { life: 1.3 }), 150 + i * 120));
+        (colors || []).forEach((col, i) => later(() => burst(a.x, a.y, col, 26, 560, { life: 1.3 }), 150 + i * 120));
         return made > 0;
       },
       // 꽃가루: 위에서 기숙사 색 네모가 흩날린다
       confetti(colors) {
-        for (let i = 0; i < 120; i++) parts.push({ x: rnd(0, W), y: rnd(-H * 0.6, -10), vx: rnd(-60, 60), vy: rnd(40, 160), g: 120, life: rnd(2.2, 3.6), t: 0, s: rnd(4, 8), c: colors[i % colors.length], drag: 0.97 });
+        for (let i = 0; i < 120; i++) parts.push({ x: rnd(0, W), y: rnd(-H * 0.6, -10), vx: rnd(-60, 60), vy: rnd(40, 160), g: 120, life: rnd(2.2, 3.6), t: 0, s: rnd(4, 8), c: colors[i % colors.length], drag: 0.97, solid: true });
       },
       // 시간 느리게(처치 직전 슬로 모션)
-      slowmo(f, ms) { slow = f; setTimeout(() => { slow = 1; }, ms); },
+      slowmo(f, ms) { slow = f; clearTimeout(slowT); slowT = setTimeout(() => { slow = 1; }, ms); },
       stop
     };
+    el._fx = api;
+    return api;
   }
   window.FX = { make, glow };
 })();

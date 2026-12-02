@@ -490,7 +490,7 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges}
 .battle.zoom .bt-stage{transform:scale(1.06)}
 .battle.flash::before{content:"";position:absolute;inset:0;z-index:4;background:#fff;opacity:.7;animation:btFlash .3s steps(3) forwards;pointer-events:none}
 /* 반격: 가장자리가 붉게 맥박 */
-.battle.danger{box-shadow:0 0 0 4px #b3001b,inset 0 0 64px rgba(255,0,40,.55);animation:btDanger .5s steps(2) 3}
+.battle.danger{box-shadow:0 0 0 4px #b3001b,inset 0 0 96px rgba(255,0,40,.7)}
 @keyframes btDanger{50%{box-shadow:0 0 0 4px #ff3b3b,inset 0 0 96px rgba(255,0,40,.75)}}
 /* 피해 숫자: 조금씩 다른 자리에서 튀어 오른다 */
 .bt-pop{margin-left:var(--px,0)}
@@ -504,4 +504,5 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges}
 .battle.cleared .bt-hptrack{border-color:#ffd23f}
 @media (min-width:768px){.bt-banner{font-size:3.2rem}.bt-banner.crit{font-size:4rem}.bt-banner.clear{font-size:4.4rem}.bt-combo b{font-size:4rem}}
 @media (prefers-reduced-motion:reduce){.bt-boss,.bt-aura,.bt-boss.roar img,.bt-boss img.dying,.bt-hero.missed img,.bt-banner.show,.bt-combo.show,.battle.danger,.bt-hpnum.tick{animation:none}.bt-fx,.bt-bar,.battle.flash::before{display:none}.bt-stage,.bt-hptrack .bt-ghost,.bt-hptrack .bt-fill{transition:none}}
-@media (max-width:767px){.bt-combo{top:auto;bottom:96px;right:8px;font-size:1rem}.bt-combo b{font-size:2rem}.bt-combo small{font-size:.85rem}.bt-banner{font-size:1.8rem}.bt-banner.crit{font-size:2.2rem}.bt-banner.clear{font-size:2.4rem}.bt-bar{height:16px}}
+@media (max-width:767px){.bt-combo{top:auto;bottom:96px;right:8px;font-size:1rem;background:rgba(0,0,0,.6);padding:4px 8px}.bt-combo b{font-size:2rem}.bt-combo small{font-size:.85rem}.bt-banner{font-size:1.8rem}.bt-banner.crit{font-size:2.2rem}.bt-banner.clear{font-size:2.4rem}.bt-bar{height:16px}}
+.bt-pop.over{font-size:2rem;color:#fff;-webkit-text-stroke:1px var(--hcolor,#ffd23f)}

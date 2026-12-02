@@ -21,6 +21,7 @@
 - `logic.js` — 점수 규칙(DOM 없음): 베팅(확신 +3/−1·아마도 +2·모르겠다 +1, 시범 참여 +1, «왜 틀렸나» 한 줄 +1), 보스 HP·피해, 순위 포인트, 기숙사 결산. `node tests/logic.test.mjs`
 - `questions.js` — 문제 은행(102문항). 원본은 `bank/questions.json`, `node bank/build.js`가 다시 만든다. 출처 표 `bank/sources.md`
 - `app.js` — 학생 흐름 + 교사 화면(수업 진행 / 기숙사 배정 / 기숙사 포인트 / 문제 은행)
+- `fx.js` — 칠판 전투 장면 효과 캔버스(`FX.make(el)`: 기운탄·충격파·반격·회복·픽셀 분해·꽃가루). app.js보다 먼저 올린다. 시험판 `tests/battle-demo.html`
 - `snippets/` — history26 `focus_guard.js`·`draft_guard.js`·`glossary.js` 복사본
 
 ## 차시
@@ -49,6 +50,8 @@
 - 기숙사 이름·색(`HOUSES`)은 백엔드 `HOUSE_NAMES`(청룡·백호·주작·현무)와 같아야 한다.
 
 ## 연결 점검표
+- 2026-12-02 보스 레이드 연출(`fx.js`·`runBattle` 다시 짬) — 출처: 효니 말 «좀 더 멋드러지게». 점수·HP·저장은 안 바뀜(검토자 직접 실행: data-before/mid/after·T.playing·renderLiveBars 그대로).
+  - 앞 문제에서 이미 처치(0 → 0): 등장·공격 장면 없이 끝 상태 ✓ / 한 문제 안에서 중간에 처치: 뒤 기숙사는 «OVERKILL»(HP 0 유지) ✓ / 움직임 줄이기: 캔버스 없음·끝 상태만 ✓ / 장면 도중 다시 그림: 캔버스·rAF·ResizeObserver 안 쌓임 ✓ / 효과 고리는 장면 끝 4~8초, 끝난 장면 불티는 20초 뒤 꺼짐 ✓ / 폰 375·1180 겹침 없음(연타 수는 폰에서 반투명 바탕) ✓ / 그림을 못 읽으면 픽셀 분해 대신 불꽃만 △(코드로만 확인)
 - 2026-12-02 진행 칸(`progressHTML`)·보스 반격(`Logic.heal`·`hpTrack`·`BOSS_RATE` 0.9, 수업 상태 `L.hit[qid].heal·crit`, 제출 `choicesJson.heal`)·타격 연출·✅ 정답 열쇠 제거 — 출처: 효니 말(위 «규칙» 12-02 줄). 검토자 직접 실행으로 확인.
   - 학생 흐름: 제출 → 잠김 → 다음 🔑 → 결과 → «다음 문제» ✓ / 옛 정답 열쇠 글자는 «열쇠 글자가 달라» ✓ / 늦게 합류·마지막 문제 «결과 보기» ✓ / 예전 저장 run(phase result, pending 없음)은 다음 🔑 기다림 ✓ / 못 낸 문제는 결과 없이 다음으로(정답 열쇠가 없어서) △
   - 교사: 이전·다음·정답 숨기기 후 재공개(피해 한 번, 장면 한 번) ✓ / 옛 `sd2_live`(hit에 heal 없음)는 `heal || 0` ✓ / 마무리 `liveEndHTML`·막대 `renderLiveBars`는 `bossState`의 left ✓ / 움직임 줄이기: 끝 상태만 ✓ / 장면 도중 마무리로 넘기면 막대가 끝날 때까지 옛 값 △

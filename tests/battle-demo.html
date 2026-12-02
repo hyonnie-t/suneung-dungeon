@@ -39,7 +39,7 @@ function play(kind) {
   const hp = 40, layer = $("layer").value;
   const by = kind === "miss" ? {} : kind === "crit" ? { 청룡: 3, 백호: 9, 주작: 2, 현무: 4 } : kind === "ko" ? { 청룡: 4, 백호: 3, 주작: 5, 현무: 3 } : { 청룡: 3, 백호: 0, 주작: 2, 현무: 4 };
   const total = Object.values(by).reduce((a, b) => a + b, 0), heal = kind === "crit" ? 3 : 0;
-  const before = kind === "ko" ? 14 : 36, mid = Math.max(0, before - total), after = mid === 0 ? 0 : mid + heal;
+  const before = kind === "ko" ? 9 : 36, mid = Math.max(0, before - total), after = mid === 0 ? 0 : mid + heal;
   DEMO.b = { hp, left: after, dmg: hp - after, at: { before, mid, after } };
   T.live = { hit: { q: { total, by, heal, crit: 1 } }, animQ: "q" };
   $("tv").innerHTML = battleHTML({}, [], { qid: "q", layer, kind: "attack" });
