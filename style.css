@@ -305,9 +305,6 @@ details.card summary{cursor:pointer;font-family:var(--sans)}
 .big-timer.stop .bt-num{color:var(--ok-wash);font-size:2rem}
 @keyframes btPulse{50%{transform:scale(1.08)}}
 @keyframes btShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.key-pill.ans{background:#7fd69b}
-.big-key.ans b{background:#7fd69b}
-.ans-key-card{border:3px solid #7fd69b}
 .wait-card{margin-top:16px;border-left:6px solid var(--torch)}
 .abs-card .h2 small{font-weight:400}
 .abs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:8px}
@@ -395,3 +392,44 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges}
 .mini-hit img{width:96px;height:96px;object-fit:contain;animation:btHit .4s steps(4) .2s}
 .mini-hit .bt-pop{top:8px;font-size:2rem;color:#ffd23f}
 @media (prefers-reduced-motion:reduce){.bt-hero.atk,.bt-boss.hit img,.bt-boss.dying img,.bt-pop,.mini-hit img{animation:none}.bt-boss.dying img{opacity:.25;filter:grayscale(1)}.bt-hptrack i{transition:none}}
+/* 2026-12-02 진행 칸(칠판 고정 머리): 📖 시범 / ⚔️ 공격, 지난 것 채움·지금 것 크게. 간격은 8pt 눈금(4·8·16) */
+.prog{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
+.prog-dots{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.prog-dots li{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;border:2px solid #8fb3e0;background:#2a2733;font-size:16px;transition:background .3s,opacity .3s,transform .3s}
+.prog-dots li.attack{border-color:#ff6b6b}
+.prog-dots li.gap{margin-left:8px}
+.prog-dots li.done{opacity:.35;filter:grayscale(1)}
+.prog-dots li.done::after{content:"✓";position:absolute;right:-4px;bottom:-6px;font:900 14px var(--sans);color:#7fd69b;filter:none}
+
+.prog-dots li.now{opacity:1;border-color:var(--torch);background:var(--torch);transform:scale(1.2);box-shadow:0 0 0 3px rgba(0,0,0,.4)}
+.prog-txt{font:700 1.15rem var(--sans);color:var(--paper)}
+.prog-txt b{color:var(--torch);font-size:1.5rem;font-variant-numeric:tabular-nums}
+@media (min-width:1100px){.prog-dots li{width:40px;height:40px;font-size:20px}.prog-txt{font-size:1.35rem}.prog-txt b{font-size:1.8rem}}
+
+/* 2026-12-02 타격 보강: 무대 흔들림·베기 자국·불꽃 조각·큰 타격·보스 반격·처치 폭발 */
+.battle{position:relative;overflow:hidden}
+.battle.quake{animation:btQuake .35s steps(5)}
+.battle.quake-big{animation:btQuakeBig .6s steps(8)}
+@keyframes btQuake{20%{transform:translate(-4px,2px)}40%{transform:translate(4px,-2px)}60%{transform:translate(-3px,-1px)}80%{transform:translate(2px,2px)}}
+@keyframes btQuakeBig{12%{transform:translate(-10px,4px)}25%{transform:translate(10px,-4px)}37%{transform:translate(-8px,-3px)}50%{transform:translate(8px,4px)}62%{transform:translate(-5px,2px)}75%{transform:translate(4px,-2px)}}
+.bt-hero.atk{animation:btLunge2 .5s steps(4)}
+@keyframes btLunge2{0%{transform:none}40%{transform:translateX(56px) translateY(-16px) scale(1.15)}60%{transform:translateX(64px) translateY(-8px) scale(1.15)}100%{transform:none}}
+.bt-hero.hurt{animation:btHurt .5s steps(4)}
+@keyframes btHurt{0%,100%{filter:none;transform:none}25%{filter:brightness(.6) sepia(1) saturate(6) hue-rotate(-30deg);transform:translateX(-8px)}50%{transform:translateX(6px)}75%{filter:brightness(.6) sepia(1) saturate(6) hue-rotate(-30deg);transform:translateX(-4px)}}
+.bt-boss.counter img{animation:btCounter .6s steps(5)}
+@keyframes btCounter{0%{transform:none}35%{transform:translateX(-72px) scale(1.15);filter:drop-shadow(0 0 12px #ff3b3b)}60%{transform:translateX(-64px) scale(1.15)}100%{transform:none}}
+.bt-slash{position:absolute;top:30%;left:15%;width:70%;height:12px;background:linear-gradient(90deg,transparent,#fff 30%,var(--hcolor,#ffd23f) 70%,transparent);transform:rotate(-28deg) scaleX(0);transform-origin:left;box-shadow:0 0 16px var(--hcolor,#ffd23f);animation:btSlash .4s steps(4) forwards;pointer-events:none}
+@keyframes btSlash{50%{transform:rotate(-28deg) scaleX(1);opacity:1}100%{transform:rotate(-28deg) scaleX(1);opacity:0}}
+.bt-spark{position:absolute;top:45%;left:50%;width:10px;height:10px;background:var(--hcolor,#ffd23f);box-shadow:0 0 0 2px #000;animation:btSpark .65s steps(6) forwards;pointer-events:none}
+@keyframes btSpark{0%{transform:translate(-50%,-50%) scale(1.3)}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.3);opacity:0}}
+.bt-pop.big{font-size:4rem;color:#fff;-webkit-text-stroke:2px var(--hcolor,#ffd23f)}
+.bt-pop.big::after{content:" 크리티컬!";display:block;font-size:1.3rem;color:#ffd23f;text-align:center}
+.bt-pop.heal{color:#5be37d;font-size:3rem}
+.bt-hptrack i.heal{background:repeating-linear-gradient(90deg,#5be37d 0 12px,#2f9e55 12px 16px)}
+.bt-msg.bump{animation:btBump .35s steps(3)}
+@keyframes btBump{50%{transform:scale(1.15)}}
+.battle.ko::after{content:"";position:absolute;inset:0;background:#fff;animation:btFlash .5s steps(4) forwards;pointer-events:none}
+@keyframes btFlash{0%{opacity:.9}100%{opacity:0}}
+.battle.ko .bt-msg{font-size:2rem;color:#ffd23f;text-shadow:3px 3px 0 #000}
+@media (min-width:768px){.bt-pop.big{font-size:5rem}}
+@media (prefers-reduced-motion:reduce){.battle.quake,.battle.quake-big,.bt-hero.hurt,.bt-boss.counter img,.bt-slash,.bt-spark,.bt-msg.bump,.battle.ko::after{animation:none}.bt-slash,.bt-spark,.battle.ko::after{display:none}.prog-dots li{transition:none}}

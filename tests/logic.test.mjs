@@ -11,7 +11,7 @@ const Logic = require("../logic.js");
 const ctx = { window: {} };
 vm.createContext(ctx);
 for (const f of ["data.js", "questions.js", "plan.js"]) vm.runInContext(fs.readFileSync(new URL("../" + f, import.meta.url), "utf8") + "\n;this.__x=1", ctx);
-const G = vm.runInContext("({ SESSIONS, BUNDLES, QUESTIONS, KEYS, RKEYS, HOUSES, TEST, bundlesForSession, prevSessionsOf })", ctx);
+const G = vm.runInContext("({ SESSIONS, BUNDLES, QUESTIONS, KEYS, HOUSES, TEST, bundlesForSession, prevSessionsOf })", ctx);
 
 test("베팅 점수", () => {
   assert.equal(Logic.answerPts({ kind: "attack", pick: 2, conf: "sure", ok: true }), 3);
@@ -31,8 +31,18 @@ test("개인 점수: 한 줄 메모는 틀린 공격 문제에만, 10자 이상"
   const p = Logic.personal(ans, [{ id: "a", text: "환국과 예송을 헷갈렸다" }, { id: "b", text: "맞힌 문제 메모는 점수 없음" }, { id: "a2", text: "짧음" }]);
   assert.equal(p.pts, -1 + 3 + 1 + 1);
   assert.equal(p.dmg, 2);
+  assert.equal(p.heal, 1, "확신 오답 1개 = 보스 반격 1");
   assert.equal(p.attackN, 2); assert.equal(p.attackOk, 1);
   assert.equal(Logic.personal([{ kind: "attack", pick: 1, conf: "sure", ok: false }], []).pts, 0, "0 아래로 안 감");
+});
+
+test("보스 반격: 확신 오답만, HP는 최대 위로 안 오르고 쓰러지면 0에 머묾", () => {
+  assert.equal(Logic.heal({ kind: "attack", pick: 2, ok: false, conf: "sure" }), 1);
+  assert.equal(Logic.heal({ kind: "attack", pick: 2, ok: false, conf: "maybe" }), 0);
+  assert.equal(Logic.heal({ kind: "demo", pick: 2, ok: false, conf: "sure" }), 0);
+  assert.equal(Logic.heal({ kind: "attack", pick: 0, ok: false, conf: "sure" }), 0);
+  assert.deepEqual(Logic.hpTrack(10, [{ total: 1, heal: 5 }, { total: 4, heal: 1 }, { total: 9, heal: 3 }, { total: 0, heal: 2 }]),
+    [{ before: 10, mid: 9, after: 10 }, { before: 10, mid: 6, after: 7 }, { before: 7, mid: 0, after: 0 }, { before: 0, mid: 0, after: 0 }]);
 });
 
 test("결산 순위는 반올림 전 평균으로", () => {
@@ -59,7 +69,11 @@ test("기숙사 결산: 분모는 출석자 전원, 미제출 0점, 보너스", 
   assert.equal(r.houses["백호"].rankPts, 40);
   assert.equal(r.houses["백호"].bonus.full, 5); assert.equal(r.houses["청룡"].bonus.full, 0);
   assert.equal(r.houses["청룡"].bonus.growth, 5, "정답률 0.5 → 1.0");
-  assert.equal(r.hp, Math.ceil(6 * 3 * 0.7), "HP 인원 = 낸 학생 3명"); assert.equal(r.slain, true, "피해 14 ≥ HP 13"); assert.equal(r.houses["청룡"].bonus.boss, 5);
+  assert.equal(r.hp, Math.ceil(6 * 3 * 0.9), "HP 인원 = 낸 학생 3명"); assert.equal(r.slain, false, "피해 14 < HP 17"); assert.equal(r.houses["청룡"].bonus.boss, 0);
+  const strong = { ...subs, "30503": { ...subs["30503"], dmg: 8 } };
+  assert.equal(Logic.sessionHouses(roster, strong, [], null, 6).slain, true, "피해 18 ≥ HP 17");
+  const healed = { ...strong, "30504": { ...subs["30504"], heal: 2 } };
+  assert.equal(Logic.sessionHouses(roster, healed, [], null, 6).slain, false, "피해 18 − 반격 2 = 16 < 17");
   const r2 = Logic.sessionHouses(roster, subs, ["30502"], null, 6);
   assert.equal(r2.houses["청룡"].avg, 10, "결석은 분모에서 뺀다");
   assert.equal(r2.houses["청룡"].bonus.full, 5);
@@ -76,11 +90,8 @@ test("차시 묶음: 층 하나 차시는 묶음 3개·공격 2, 두 층 차시�
     const st = Logic.steps(G.bundlesForSession(s));
     assert.ok(st.length + 1 <= G.KEYS.length, s.id + " 단계 수가 열쇠 글자보다 많음");
     assert.equal(new Set(st.map(x => x.qid)).size, st.length, s.id + " 같은 문항이 두 번");
-    assert.ok(st.length <= G.RKEYS.length, s.id + " 단계 수가 정답 열쇠보다 많음");
   }
-  // 정답 열쇠와 다음 문제 열쇠가 겹치면 정답 열쇠로 다음 문제가 열린다(2026-11-25)
-  assert.equal(G.RKEYS.filter(k => G.KEYS.includes(k)).length, 0, "정답 열쇠와 문제 열쇠가 겹침");
-  assert.equal(new Set(G.RKEYS).size, G.RKEYS.length, "정답 열쇠 중복");
+  assert.equal(new Set(G.KEYS).size, G.KEYS.length, "열쇠 글자 중복");
 });
 
 test("묶음 문항·단서가 은행과 맞음", () => {
