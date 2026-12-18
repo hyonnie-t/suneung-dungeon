@@ -661,15 +661,15 @@ function renderMock() {
   const m = S.mock, q = qById(m.qids[m.idx]), v = $("mockView");
   $("mockProg").textContent = `${m.idx + 1} / ${m.qids.length}`;
   v.innerHTML = questionHTML(q, m.idx + 1, m.qids.length, { order: myOrder(q) }) +
-    `<div class="btn-row"><button class="btn" type="button" id="prevBtn" ${m.idx === 0 ? "disabled" : ""}>◀ 이전</button>
-     <button class="btn primary" type="button" id="nextBtn">${m.idx + 1 < m.qids.length ? "다음 ▶" : "답안 제출"}</button></div>
+    `<div class="btn-row"><button class="btn" type="button" id="mockPrevBtn" ${m.idx === 0 ? "disabled" : ""}>◀ 이전</button>
+     <button class="btn primary" type="button" id="mockNextBtn">${m.idx + 1 < m.qids.length ? "다음 ▶" : "답안 제출"}</button></div>
      <p class="hint">답한 문제 ${Object.keys(m.picks).length} / ${m.qids.length}</p>`;
   v.querySelectorAll(".choice").forEach(b => {
     if (Number(b.dataset.n) === m.picks[q.id]) b.classList.add("picked");
     b.addEventListener("click", () => { m.picks[q.id] = Number(b.dataset.n); v.querySelectorAll(".choice").forEach(x => x.classList.toggle("picked", Number(x.dataset.n) === m.picks[q.id])); });
   });
-  $("prevBtn").addEventListener("click", () => { m.idx--; renderMock(); });
-  $("nextBtn").addEventListener("click", () => {
+  $("mockPrevBtn").addEventListener("click", () => { m.idx--; renderMock(); });
+  $("mockNextBtn").addEventListener("click", () => {
     if (m.idx + 1 < m.qids.length) { m.idx++; renderMock(); return; }
     const left = m.qids.length - Object.keys(m.picks).length;
     if (left > 0 && !skip() && !confirm(`아직 ${left}문제를 안 풀었어. 그래도 제출할까?`)) return;
