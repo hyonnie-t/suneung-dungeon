@@ -24,9 +24,9 @@ node "%USERPROFILE%\.claude\skills\webapp-connect-check\tools\six.mjs" <wt> <out
 
 ## 3. 교사 화면 (교사 쪽을 바꿨으면)
 ```
-node "%USERPROFILE%\.claude\skills\webapp-connect-check\tools\six.mjs" <wt> <out> "--q=?teacher=1" --only=태블릿,PC --name=은행 "click=[data-tab=bank]" wait=800
+node "%USERPROFILE%\.claude\skills\webapp-connect-check\tools\six.mjs" <wt> <out> "--q=?teacher=1" --name=은행 "click=[data-tab=bank]" wait=800
 ```
-- 폰 폭에서는 «문제 은행» 표가 77px 넘친다(2026-12-19에 찾음, 안 고침). 교사 화면은 태블릿·PC로 본다.
+- «문제 은행» 표는 폰 폭에서 문항마다 세로로 쌓인다(`style.css`의 `#tBank .tbl`). 칸을 더하거나 빼면 폰 그림도 본다.
 - 칠판 전투 장면은 교사 토큰 없이 `tests/battle-demo.html`을 로컬 서버로 열어 본다.
 
 ## 4. 눌러 볼 흐름 (그 화면과 닿으면)
@@ -42,4 +42,4 @@ js·css를 바꿨으면 `index.html`의 그 파일 `?v=`를 올렸는지 본다.
 아무것도 안 했으면 `검증: 없음(이유)`.
 
 ## 돌려 본 메모
-- 2026-12-19 (CHAN, 앱 코드 안 바뀜): 시험 15/15 · 입구·입장 여섯 크기 끝 코드 0 · 교사 «문제 은행»은 태블릿·PC 넘침 0, 폰 375에서 77px 넘침. 4절 흐름은 바뀐 곳이 없어 건너뜀.
+- 2026-12-19 (CHAN, 앱 코드 안 바뀜): 시험 15/15 · 입구·입장 여섯 크기 끝 코드 0 · 교사 «문제 은행»은 태블릿·PC 넘침 0, 폰 375에서 77px 넘침(같은 날 고침). 4절 흐름은 바뀐 곳이 없어 건너뜀.

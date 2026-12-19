@@ -243,6 +243,18 @@ mark.clue{background:#ffe066;color:inherit;padding:0 2px;border-radius:3px;box-s
 .rank b{float:right;font-variant-numeric:tabular-nums}
 .warn-box{background:var(--torch-wash);border:1px solid var(--torch);border-radius:8px;padding:8px 12px;font:15px var(--sans);color:var(--ink)}
 .bank-b{margin:12px 0 2px;font:800 1rem var(--sans);color:var(--accent)}
+/* 문제 은행 표는 6칸이라 폰에서 화면 밖으로 넘친다 → 폰에서만 문항마다 세로로 쌓는다(번호·쓰임·유형 한 줄, 그 아래 발문·정답·출처) */
+@media (max-width:767px){
+  #tBank .tbl,#tBank .tbl tbody{display:block}
+  #tBank .tbl tr{display:grid;grid-template-columns:auto auto 1fr;gap:4px 8px;padding:8px;border:1px solid var(--line)}
+  #tBank .tbl tr+tr{border-top:0}
+  #tBank .tbl td{border:0;padding:0;min-width:0;overflow-wrap:anywhere}
+  #tBank .tbl td:nth-child(-n+3){font-size:14px;color:var(--muted)}
+  #tBank .tbl td:first-child{font-weight:700}
+  #tBank .tbl td:nth-child(n+4){grid-column:1/-1}
+  #tBank .tbl td:nth-child(5){font-weight:700}
+  #tBank .tbl td:nth-child(6){font-size:14px;color:var(--muted)}
+}
 details.card summary{cursor:pointer;font-family:var(--sans)}
 .roster-grid{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
 @media (min-width:768px){.roster-grid{grid-template-columns:repeat(4,1fr)}}
